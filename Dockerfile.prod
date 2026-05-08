@@ -1,0 +1,38 @@
+# ============================================
+# DC运维周例会管理系统 - 生产环境 Docker 镜像
+# 优化点：非 root 用户、精简层、时区配置
+# ============================================
+
+FROM python:3.11-slim
+
+# 设置时区为中国
+ENV TZ=Asia/Shanghai
+RUN ln -snf /usr/share/zoneinfo/$TZ /etc/localtime && echo $TZ > /etc/timezone
+
+WORKDIR /app
+
+# 先复制依赖并安装（利用 Docker 缓存层）
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# 创建非 root 用户运行应用
+RUN groupadd -r appuser && useradd -r -g appuser appuser
+
+# 复制应用代码
+COPY . .
+
+# 创建数据目录并设置权限
+RUN mkdir -p /app/data/meetings && chown -R appuser:appuser /app/data
+
+# 切换到非 root 用户
+USER appuser
+
+# 暴露端口
+EXPOSE 8000
+
+# 健康检查
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"
+
+# 启动命令
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

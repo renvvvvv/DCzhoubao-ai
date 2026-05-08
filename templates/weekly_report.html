@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>周报填写 - DC运维周报</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">&#128203;</div>
+                <span>DC运维周报</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/guide">
+                    <span class="nav-icon">&#127968;</span>
+                    <span>首页</span>
+                </a>
+                <a href="/">
+                    <span class="nav-icon">&#128200;</span>
+                    <span>仪表盘</span>
+                </a>
+                <a href="/todos">
+                    <span class="nav-icon">&#128221;</span>
+                    <span>待办管理</span>
+                </a>
+                <a href="/weekly-report" class="active">
+                    <span class="nav-icon">&#128203;</span>
+                    <span>周报填写</span>
+                </a>
+                <a href="/meeting">
+                    <span class="nav-icon">&#129302;</span>
+                    <span>会议纪要</span>
+                </a>
+                <a href="/meeting-room">
+                    <span class="nav-icon">&#127970;</span>
+                    <span>会议室</span>
+                </a>
+                <a href="/profile">
+                    <span class="nav-icon">&#128100;</span>
+                    <span>个人中心</span>
+                </a>
+            </nav>
+            {% if user %}
+            <div class="sidebar-user">
+                <div class="user-avatar">{{ (user.name or user.ou_id)[0] }}</div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.name or user.ou_id }}</div>
+                    <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
+                </div>
+                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+            </div>
+            {% endif %}
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <h1>周报填写</h1>
+                <div class="subtitle">填写并查看团队成员周报</div>
+            </div>
+
+            <div class="card">
+                <h2>填写周报</h2>
+                <form id="report-form">
+                    <div class="form-group">
+                        <label>撰写人 *</label>
+                        <select id="report-user" class="form-control" required>
+                            <option value="">请选择</option>
+                        </select>
+                    </div>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+                        <div class="form-group">
+                            <label>年份 *</label>
+                            <input type="number" id="report-year" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label>周数 *</label>
+                            <input type="number" id="report-week" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>周报内容 *</label>
+                        <textarea id="report-content" class="form-control" placeholder="请填写本周工作内容、进展、问题等..." required></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary">提交周报</button>
+                </form>
+            </div>
+
+            <div class="card">
+                <h2>周报列表</h2>
+                <div class="toolbar" style="border-bottom:1px solid var(--n-200); margin-bottom:0;">
+                    <select class="filter-select" id="filter-user" onchange="loadReports()">
+                        <option value="">全部撰写人</option>
+                    </select>
+                    <input type="number" class="filter-select" id="filter-week-num" placeholder="周数" onchange="loadReports()" style="min-width:80px;">
+                </div>
+                <div id="reports-list">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let users = [];
+
+        async function loadUsers() {
+            const res = await fetch('/api/users');
+            users = await res.json();
+            const selects = ['report-user', 'filter-user'];
+            selects.forEach(id => {
+                const select = document.getElementById(id);
+                users.forEach(u => {
+                    select.innerHTML += `<option value="${u.id}">${u.name}</option>`;
+                });
+            });
+
+            const now = new Date();
+            document.getElementById('report-year').value = now.getFullYear();
+            const baseDate = new Date(2026, 3, 7);
+            const diffDays = Math.floor((now - baseDate) / (1000 * 60 * 60 * 24));
+            const weekNum = 15 + Math.floor(diffDays / 7);
+            document.getElementById('report-week').value = weekNum;
+        }
+
+        async function loadReports() {
+            const container = document.getElementById('reports-list');
+            container.innerHTML = '<div class="loading">加载中...</div>';
+
+            const params = new URLSearchParams();
+            const userId = document.getElementById('filter-user').value;
+            const weekNum = document.getElementById('filter-week-num').value;
+            if (userId) params.append('user_id', userId);
+            if (weekNum) params.append('week_number', weekNum);
+
+            const url = '/api/weekly-reports?' + params.toString();
+            
+            try {
+                const res = await fetch(url);
+                const reports = await res.json();
+
+                if (reports.length === 0) {
+                    container.innerHTML = '<div class="empty">暂无周报</div>';
+                    return;
+                }
+
+                container.innerHTML = reports.map(r => `
+                    <div class="simple-list-item">
+                        <div class="simple-list-header">
+                            <span class="simple-list-title">${r.user_name || '未知'} · 第${r.week_number}周 (${r.year})</span>
+                            <span class="simple-list-meta">${new Date(r.created_at).toLocaleDateString()}</span>
+                        </div>
+                        <div class="simple-list-body">${r.content}</div>
+                        <div style="margin-top:10px;">
+                            <button class="btn btn-sm btn-danger" onclick="deleteReport(${r.id})">删除</button>
+                        </div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="empty">加载失败</div>';
+            }
+        }
+
+        document.getElementById('report-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                user_id: parseInt(document.getElementById('report-user').value),
+                year: parseInt(document.getElementById('report-year').value),
+                week_number: parseInt(document.getElementById('report-week').value),
+                content: document.getElementById('report-content').value
+            };
+            const res = await fetch('/api/weekly-reports', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            if (res.ok) {
+                alert('周报提交成功！');
+                document.getElementById('report-content').value = '';
+                loadReports();
+            } else {
+                alert('提交失败');
+            }
+        });
+
+        async function deleteReport(id) {
+            if (!confirm('确定删除此周报？')) return;
+            await fetch(`/api/weekly-reports/${id}`, { method: 'DELETE' });
+            loadReports();
+        }
+
+        loadUsers().then(loadReports);
+    </script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+# ============================================
+# DC运维周例会管理系统 - Git 忽略配置
+# ============================================
+
+# 环境变量（包含敏感信息）
+.env
+
+# SQLite 数据库及 WAL 文件
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+
+# 数据目录（数据库、上传文件、导出文件）
+data/
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 虚拟环境
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 操作系统
+.DS_Store
+Thumbs.db
+
+# 日志
+*.log
+
+# 压缩包
+*.zip
+*.tar.gz
+
+# Excel 导入文件（可能含敏感数据）
+*.xlsx
+*.xls
+
+# 临时/调试 JSON 文件
+debug*.json
+tmp*.json
+*debug*.json
+weekly_debug.json
+reporter_debug.json
+name_match_debug.json
+week_cols_debug.json
+cols_debug.json
+duplicate_sample.json
+existing_reports.json
+name_to_id.json
+users_list.json
+weekly_sample.json
+
+# 导入脚本生成的临时文件
+import_*.json
+check_final.json
+
+# 用户账户信息（敏感数据）
+users_accounts.json
+
+# 嵌套项目目录
+dc-weekly-todo/
+fix_regex*.json

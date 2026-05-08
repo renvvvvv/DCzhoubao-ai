@@ -1,0 +1,43 @@
+# ============================================
+# DC运维周例会管理系统 - 生产环境 Docker Compose
+# 使用方式:
+#   1. cp .env.example .env
+#   2. 编辑 .env 填入真实配置
+#   3. docker-compose -f docker-compose.prod.yml up -d
+# ============================================
+
+services:
+  dc-weekly-todo:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    container_name: dc-weekly-todo
+    image: dc-weekly-todo:latest
+    ports:
+      - "8080:8000"
+    volumes:
+      # 仅持久化数据目录（包含 SQLite 数据库 + WAL 文件 + 上传文件）
+      - ./data:/app/data
+      # 日志目录（可选，如需持久化日志）
+      # - ./logs:/app/logs
+    env_file:
+      - .env
+    environment:
+      # 强制使用 /app/data 作为数据目录
+      - DATA_DIR=/app/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    # 资源限制（根据实际服务器调整）
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 512M
+        reservations:
+          cpus: '0.25'
+          memory: 256M

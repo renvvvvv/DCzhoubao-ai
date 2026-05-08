@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>仪表盘 - DC运维周报</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        /* ===== Tab 导航 ===== */
+        .dash-tabs {
+            display: flex;
+            gap: 4px;
+            padding: 4px;
+            background: var(--n-100);
+            border-radius: var(--radius-lg);
+            margin-bottom: 20px;
+            width: fit-content;
+        }
+        .dash-tab {
+            padding: 8px 18px;
+            border-radius: var(--radius);
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--n-600);
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            transition: all 0.15s;
+        }
+        .dash-tab:hover { color: var(--n-900); }
+        .dash-tab.active {
+            background: var(--n-0);
+            color: var(--n-900);
+            box-shadow: var(--shadow-sm);
+            font-weight: 600;
+        }
+
+        /* ===== 视图容器 ===== */
+        .dash-view { display: none; }
+        .dash-view.active { display: block; animation: fadeIn 0.2s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* ===== 通用 ===== */
+        .dash-overview {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 10px 0 18px;
+            border-bottom: 1px solid var(--n-200);
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        .dash-overview .ov-item {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            cursor: pointer;
+            padding: 4px 10px;
+            border-radius: var(--radius);
+            transition: background 0.15s;
+            text-decoration: none;
+            color: inherit;
+        }
+        .dash-overview .ov-item:hover { background: var(--n-50); }
+        .dash-overview .ov-num {
+            font-family: var(--mono);
+            font-size: 20px;
+            font-weight: 700;
+        }
+        .dash-overview .ov-label { color: var(--n-500); font-size: 13px; }
+        .dash-overview .ov-sep { color: var(--n-300); }
+        .dash-overview .ov-week { font-weight: 700; color: var(--n-700); margin-right: 8px; }
+        .dash-overview .ov-danger .ov-num { color: var(--danger); }
+        .dash-overview .ov-warning .ov-num { color: #d48806; }
+        .dash-overview .ov-success .ov-num { color: var(--success); }
+        .dash-overview .ov-primary .ov-num { color: var(--primary); }
+
+        .dash-grid {
+            display: grid;
+            grid-template-columns: 1.2fr 0.8fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        .dash-section-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--n-700);
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--n-200);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dash-table {
+            width: 100%;
+            font-size: 13px;
+        }
+        .dash-table-row {
+            display: grid;
+            grid-template-columns: 1fr 70px 70px 90px 50px;
+            gap: 8px;
+            align-items: center;
+            padding: 8px 10px;
+            border-bottom: 1px solid var(--n-200);
+            transition: background 0.1s;
+        }
+        .dash-table-row:hover { background: var(--n-50); }
+        .dash-table-row > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .dash-table-row .col-name { font-weight: 500; }
+        .dash-table-row .col-num { font-family: var(--mono); text-align: right; }
+        .dash-table-row .col-date { color: var(--n-500); text-align: right; }
+        .dash-table-row .col-action { text-align: right; }
+        .dash-table-row.danger { background: var(--danger-soft); }
+        .dash-table-row.danger:hover { background: #ffe0e0; }
+        .dash-table-row.warning { background: var(--warning-soft); }
+        .dash-table-row.warning:hover { background: #fff5c2; }
+
+        .dash-workload-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+            border-bottom: 1px solid var(--n-200);
+        }
+        .dash-workload-item:last-child { border-bottom: none; }
+        .dash-workload-name { width: 60px; font-size: 13px; font-weight: 500; }
+        .dash-workload-bar-wrap { flex: 1; height: 8px; background: var(--n-200); border-radius: 4px; overflow: hidden; }
+        .dash-workload-bar { height: 100%; background: var(--primary); border-radius: 4px; }
+        .dash-workload-bar.warn { background: var(--warning); }
+        .dash-workload-bar.danger { background: var(--danger); }
+        .dash-workload-num { font-family: var(--mono); font-size: 12px; color: var(--n-500); width: 40px; text-align: right; }
+
+        .dash-report-box { font-size: 13px; }
+        .dash-report-ok { color: var(--success); font-weight: 600; }
+        .dash-report-miss { color: var(--danger); font-weight: 600; }
+        .dash-report-names { color: var(--n-600); line-height: 1.6; margin-top: 4px; }
+
+        .dash-trend-line {
+            display: flex;
+            align-items: flex-end;
+            gap: 24px;
+            height: 80px;
+            padding: 10px 0;
+        }
+        .dash-trend-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+        .dash-trend-bars {
+            display: flex;
+            align-items: flex-end;
+            gap: 4px;
+            height: 50px;
+        }
+        .dash-trend-bar {
+            width: 16px;
+            border-radius: 3px 3px 0 0;
+        }
+        .dash-trend-bar.created { background: var(--primary); }
+        .dash-trend-bar.completed { background: var(--success); }
+        .dash-trend-label { font-size: 12px; color: var(--n-500); }
+
+        /* ===== 健康度视图专用 ===== */
+        .health-score {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 20px 0;
+            margin-bottom: 20px;
+        }
+        .health-score-num {
+            font-family: var(--mono);
+            font-size: 48px;
+            font-weight: 700;
+            color: var(--n-900);
+            line-height: 1;
+        }
+        .health-score-bar-wrap {
+            flex: 1;
+            max-width: 300px;
+            height: 12px;
+            background: var(--n-200);
+            border-radius: 6px;
+            overflow: hidden;
+        }
+        .health-score-bar {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.5s ease;
+        }
+        .health-score-bar.good { background: var(--success); }
+        .health-score-bar.warn { background: var(--warning); }
+        .health-score-bar.bad { background: var(--danger); }
+        .health-score-detail {
+            font-size: 13px;
+            color: var(--n-500);
+            margin-top: 6px;
+        }
+
+        .health-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .health-kpi {
+            padding: 16px;
+            border: 1px solid var(--n-200);
+            border-radius: var(--radius-lg);
+            text-align: center;
+        }
+        .health-kpi .kpi-num {
+            font-family: var(--mono);
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+        .health-kpi .kpi-label {
+            font-size: 13px;
+            color: var(--n-500);
+        }
+        .health-kpi .kpi-delta {
+            font-size: 12px;
+            margin-top: 4px;
+        }
+        .health-kpi .kpi-delta.up { color: var(--success); }
+        .health-kpi .kpi-delta.down { color: var(--danger); }
+
+        .rank-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--n-200);
+        }
+        .rank-item:last-child { border-bottom: none; }
+        .rank-medal {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 12px; font-weight: 700;
+            flex-shrink: 0;
+        }
+        .rank-medal.gold { background: #fff5c2; color: #d48806; }
+        .rank-medal.silver { background: #f0f0f0; color: #8c8c8c; }
+        .rank-medal.bronze { background: #fff2e8; color: #d46b08; }
+        .rank-medal.other { background: var(--n-100); color: var(--n-500); }
+        .rank-name { flex: 1; font-size: 14px; font-weight: 500; }
+        .rank-num { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--primary); }
+
+        .dist-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 0;
+        }
+        .dist-label { width: 80px; font-size: 13px; color: var(--n-600); }
+        .dist-track { flex: 1; height: 20px; background: var(--n-100); border-radius: 4px; overflow: hidden; display: flex; }
+        .dist-fill { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; color: #fff; }
+        .dist-fill.d1 { background: var(--warning); }
+        .dist-fill.d2 { background: #fa8c16; }
+        .dist-fill.d3 { background: var(--danger); }
+        .dist-count { width: 40px; font-family: var(--mono); font-size: 13px; text-align: right; }
+
+        /* ===== 生命周期视图专用 ===== */
+        .lifecycle-kpi {
+            display: flex;
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .lifecycle-kpi-item {
+            flex: 1;
+            padding: 16px;
+            border: 1px solid var(--n-200);
+            border-radius: var(--radius-lg);
+            text-align: center;
+        }
+        .lifecycle-kpi-item .kpi-num {
+            font-family: var(--mono);
+            font-size: 24px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 4px;
+        }
+        .lifecycle-kpi-item .kpi-label {
+            font-size: 12px;
+            color: var(--n-500);
+        }
+
+        .burn-chart {
+            display: flex;
+            align-items: flex-end;
+            gap: 8px;
+            height: 120px;
+            padding: 10px 0 24px;
+            position: relative;
+        }
+        .burn-col {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            position: relative;
+        }
+        .burn-bar-wrap {
+            width: 100%;
+            height: 100px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            gap: 2px;
+            overflow: hidden;
+        }
+        .burn-bar {
+            width: 14px;
+            border-radius: 3px 3px 0 0;
+            min-height: 4px;
+        }
+        .burn-bar.in-progress { background: var(--primary); }
+        .burn-bar.created { background: var(--primary); opacity: 0.7; }
+        .burn-bar.completed { background: var(--success); }
+        .burn-label {
+            font-size: 11px;
+            color: var(--n-500);
+            position: absolute;
+            bottom: -18px;
+        }
+
+        .throughput-table {
+            font-size: 13px;
+            border: 1px solid var(--n-200);
+            border-radius: var(--radius-lg);
+            overflow: hidden;
+        }
+        .tp-header {
+            display: grid;
+            grid-template-columns: 60px 1fr 1fr 1fr 70px;
+            gap: 8px;
+            padding: 8px 12px;
+            background: var(--n-50);
+            font-weight: 600;
+            color: var(--n-600);
+            font-size: 12px;
+            border-bottom: 1px solid var(--n-200);
+        }
+        .tp-row {
+            display: grid;
+            grid-template-columns: 60px 1fr 1fr 1fr 70px;
+            gap: 8px;
+            padding: 8px 12px;
+            border-bottom: 1px solid var(--n-200);
+            align-items: center;
+            transition: background 0.1s;
+        }
+        .tp-row:last-child { border-bottom: none; }
+        .tp-row:hover { background: var(--n-50); }
+        .tp-row.tp-current { background: var(--primary-soft); }
+
+        .funnel-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            padding: 16px 0;
+        }
+        .funnel-step {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            border-radius: var(--radius);
+            color: #fff;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        .funnel-step.s1 { background: var(--n-600); width: 280px; }
+        .funnel-step.s2 { background: var(--primary); width: 220px; }
+        .funnel-step.s3 { background: var(--success); width: 160px; }
+        .funnel-arrow {
+            font-size: 16px;
+            color: var(--n-400);
+        }
+
+        .source-pie {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 12px 0;
+        }
+        .source-legend { display: flex; flex-direction: column; gap: 8px; }
+        .source-legend-item { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+        .source-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        .active-list-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--n-200);
+            font-size: 13px;
+        }
+        .active-list-item:last-child { border-bottom: none; }
+        .active-type { font-size: 11px; padding: 1px 6px; border-radius: 4px; font-weight: 600; flex-shrink: 0; margin-top: 2px; }
+        .active-type.human { background: var(--primary-soft); color: var(--primary); }
+        .active-type.ai { background: var(--info-soft); color: var(--info); }
+        .active-type.meeting { background: var(--warning-soft); color: #d48806; }
+        .active-text { flex: 1; color: var(--n-700); line-height: 1.5; }
+        .active-meta { font-size: 11px; color: var(--n-400); white-space: nowrap; }
+
+        /* ===== 指标说明页 ===== */
+        .guide-nav {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--n-200);
+            padding-bottom: 8px;
+        }
+        .guide-nav-btn {
+            padding: 6px 14px;
+            border-radius: var(--radius);
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--n-500);
+            cursor: pointer;
+            border: none;
+            background: transparent;
+            transition: all 0.15s;
+        }
+        .guide-nav-btn:hover { color: var(--n-700); background: var(--n-100); }
+        .guide-nav-btn.active { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+
+        .guide-section { display: none; }
+        .guide-section.active { display: block; animation: fadeIn 0.2s ease; }
+
+        .guide-header {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 20px 0;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--n-200);
+        }
+        .guide-icon {
+            width: 48px; height: 48px;
+            border-radius: 12px;
+            background: var(--primary-soft);
+            color: var(--primary);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 24px; flex-shrink: 0;
+        }
+        .guide-header h2 { font-size: 20px; font-weight: 700; margin: 0 0 4px; }
+        .guide-header p { font-size: 14px; color: var(--n-500); margin: 0; }
+
+        .guide-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 16px;
+        }
+        .guide-card {
+            border: 1px solid var(--n-200);
+            border-radius: var(--radius-lg);
+            padding: 18px;
+            transition: all 0.15s;
+        }
+        .guide-card:hover {
+            border-color: var(--n-300);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            transform: translateY(-1px);
+        }
+        .guide-card-icon {
+            width: 36px; height: 36px;
+            border-radius: 8px;
+            background: var(--n-100);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 18px; margin-bottom: 10px;
+        }
+        .guide-card h4 { font-size: 15px; font-weight: 700; margin: 0 0 8px; color: var(--n-800); }
+        .guide-card > p { font-size: 13px; color: var(--n-600); line-height: 1.6; margin: 0 0 12px; }
+        .guide-formula {
+            background: var(--n-50);
+            border-radius: var(--radius);
+            padding: 10px 12px;
+            font-size: 12px;
+            color: var(--n-600);
+            line-height: 1.8;
+        }
+        .guide-formula strong { color: var(--n-800); }
+        .guide-badge {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            margin-right: 4px;
+        }
+        .guide-badge.blue { background: var(--primary-soft); color: var(--primary); }
+        .guide-badge.green { background: var(--success-soft); color: var(--success); }
+        .guide-badge.red { background: var(--danger-soft); color: var(--danger); }
+        .guide-badge.orange { background: var(--warning-soft); color: #d48806; }
+        .guide-badge.purple { background: #f3e8ff; color: #7c3aed; }
+        .guide-badge.gray { background: var(--n-100); color: var(--n-600); }
+
+        .last-updated {
+            font-size: 12px;
+            color: var(--n-400);
+            font-family: var(--mono);
+            padding: 4px 10px;
+            background: var(--n-50);
+            border-radius: var(--radius);
+            white-space: nowrap;
+        }
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">&#128203;</div>
+                <span>DC运维周报</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/guide">
+                    <span class="nav-icon">&#127968;</span>
+                    <span>首页</span>
+                </a>
+                <a href="/" class="active">
+                    <span class="nav-icon">&#128200;</span>
+                    <span>仪表盘</span>
+                </a>
+                <a href="/todos">
+                    <span class="nav-icon">&#128221;</span>
+                    <span>待办管理</span>
+                </a>
+                <a href="/weekly-report">
+                    <span class="nav-icon">&#128203;</span>
+                    <span>周报填写</span>
+                </a>
+                <a href="/meeting">
+                    <span class="nav-icon">&#129302;</span>
+                    <span>会议纪要</span>
+                </a>
+                <a href="/meeting-room">
+                    <span class="nav-icon">&#127970;</span>
+                    <span>会议室</span>
+                </a>
+                <a href="/profile">
+                    <span class="nav-icon">&#128100;</span>
+                    <span>个人中心</span>
+                </a>
+            </nav>
+            {% if user %}
+            <div class="sidebar-user">
+                <div class="user-avatar">{{ (user.name or user.ou_id)[0] }}</div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.name or user.ou_id }}</div>
+                    <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
+                </div>
+                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+            </div>
+            {% endif %}
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div>
+                    <h1>仪表盘</h1>
+                    <div class="subtitle">多维度数据视角 · Tab 切换</div>
+                </div>
+                <div class="last-updated" id="last-updated">加载中...</div>
+            </div>
+
+            <!-- Tab 导航 -->
+            <div class="dash-tabs">
+                <button class="dash-tab active" onclick="switchTab('warroom', this)">作战室</button>
+                <button class="dash-tab" onclick="switchTab('health', this)">健康度</button>
+                <button class="dash-tab" onclick="switchTab('lifecycle', this)">生命周期</button>
+                <button class="dash-tab" onclick="switchTab('guide', this)">&#128161; 指标说明</button>
+            </div>
+
+            <!-- ===== 视图 A：作战室 ===== -->
+            <div class="dash-view active" id="view-warroom">
+                <div class="dash-overview" id="ov-warroom">
+                    <span class="ov-week">加载中...</span>
+                </div>
+                <div class="dash-grid">
+                    <div>
+                        <div class="dash-section-title">已延迟 TOP 5</div>
+                        <div id="warroom-delayed"><div class="loading">加载中...</div></div>
+                        <div class="dash-section-title" style="margin-top:20px;">本周即将到期</div>
+                        <div id="warroom-due"><div class="loading">加载中...</div></div>
+                    </div>
+                    <div>
+                        <div class="dash-section-title">团队负载</div>
+                        <div id="warroom-workload"><div class="loading">加载中...</div></div>
+                        <div class="dash-section-title" style="margin-top:20px;">周报提交</div>
+                        <div id="warroom-report"><div class="loading">加载中...</div></div>
+                    </div>
+                </div>
+                <div>
+                    <div class="collapsible-header" onclick="toggleSection('warroom-trend-body','warroom-trend-icon')">
+                        <h3>近4周趋势 & 热力图</h3>
+                        <span id="warroom-trend-icon">&#9662;</span>
+                    </div>
+                    <div class="collapsible-body open" id="warroom-trend-body">
+                        <div id="warroom-trend"><div class="loading">加载中...</div></div>
+                        <div style="margin-top:12px;" id="warroom-heatmap"><div class="loading">加载中...</div></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== 视图 B：健康度 ===== -->
+            <div class="dash-view" id="view-health">
+                <div id="health-content">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <!-- ===== 视图 C：生命周期 ===== -->
+            <div class="dash-view" id="view-lifecycle">
+                <div id="lifecycle-content">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <!-- ===== 视图 D：指标说明 ===== -->
+            <div class="dash-view" id="view-guide">
+                <div class="guide-nav">
+                    <button class="guide-nav-btn active" onclick="switchGuideSection('guide-warroom', this)">&#9876; 作战室</button>
+                    <button class="guide-nav-btn" onclick="switchGuideSection('guide-health', this)">&#9829; 健康度</button>
+                    <button class="guide-nav-btn" onclick="switchGuideSection('guide-lifecycle', this)">&#9851; 生命周期</button>
+                </div>
+
+                <div class="guide-section active" id="guide-warroom">
+                    <div class="guide-header">
+                        <div class="guide-icon">&#9876;</div>
+                        <div>
+                            <h2>作战室指标说明</h2>
+                            <p>实时战况监控，帮助管理者快速定位风险、分配资源、督促执行</p>
+                        </div>
+                    </div>
+                    <div class="guide-grid">
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128200;</div>
+                            <h4>本周概览</h4>
+                            <p>顶部一排核心数字，点击可直接跳转对应筛选视图。</p>
+                            <div class="guide-formula">
+                                <div><span class="guide-badge blue">未完成</span> 当前 status=0 的任务总数</div>
+                                <div><span class="guide-badge red">已延迟</span> plan_date &lt; 今天 且未完成</div>
+                                <div><span class="guide-badge orange">本周到期</span> plan_date 在 [今天, 本周日]</div>
+                                <div><span class="guide-badge purple">本周新增</span> week_number = 本周</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128293;</div>
+                            <h4>延迟 TOP 5</h4>
+                            <p>按逾期天数倒序排列最严重的 5 个任务。红色高亮表示逾期超过 7 天。</p>
+                            <div class="guide-formula">
+                                <div><strong>delay_days</strong> = 今天 - plan_date（每日动态重算）</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#9200;</div>
+                            <h4>本周即将到期</h4>
+                            <p>本周内计划到期的任务，按剩余天数排序。黄色高亮表示仅剩 &le;3 天。</p>
+                            <div class="guide-formula">
+                                <div><strong>days_left</strong> = plan_date - 今天</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128100;</div>
+                            <h4>团队负载</h4>
+                            <p>每人在途任务数可视化。蓝色条为正常，橙色 &ge;5 个为警告，红色 &ge;8 个为过载。</p>
+                            <div class="guide-formula">
+                                <div><strong>负载</strong> = 该执行者 status=0 的任务数</div>
+                                <div><span class="guide-badge red">延迟数</span> 该执行者已延迟的任务数</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128203;</div>
+                            <h4>周报提交</h4>
+                            <p>本周已提交周报 vs 未提交人员名单。绿色为已交，红色为漏交。</p>
+                            <div class="guide-formula">
+                                <div><strong>提交率</strong> = 已提交人数 / 团队总人数</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128293;</div>
+                            <h4>4 周趋势 + 热力图</h4>
+                            <p>左柱=本周新增，右柱=本周完成。热力图方块越绿表示该日进展更新越多。</p>
+                            <div class="guide-formula">
+                                <div>趋势：近 4 周 created vs completed 对比</div>
+                                <div>热力：每日 todo_progress 记录数</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="guide-section" id="guide-health">
+                    <div class="guide-header">
+                        <div class="guide-icon" style="background:var(--success-soft);color:var(--success);">&#9829;</div>
+                        <div>
+                            <h2>健康度指标说明</h2>
+                            <p>从完成质量、时间合规、文档规范、负载均衡四个维度评估团队健康状态</p>
+                        </div>
+                    </div>
+                    <div class="guide-grid">
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#127942;</div>
+                            <h4>健康度评分</h4>
+                            <p>综合得分 0~100，由四大维度加权计算。&ge;80 优秀，60~80 警告，&lt;60 危险。</p>
+                            <div class="guide-formula">
+                                <div>完成率 &times; 35% + 准时率 &times; 30%</div>
+                                <div>+ 周报合规 &times; 20% + 负载均衡 &times; 15%</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#9989;</div>
+                            <h4>任务完成率</h4>
+                            <p>所有历史任务中已完成的比例。反映团队整体产出能力。</p>
+                            <div class="guide-formula">
+                                <div><strong>完成率</strong> = 已完成数 / 总创建数 &times; 100%</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#9201;</div>
+                            <h4>按时完成率</h4>
+                            <p>在 plan_date 之前或当天完成的任务占比。反映交付准时性。</p>
+                            <div class="guide-formula">
+                                <div><strong>按时率</strong> = 按时完成数 / 已完成数 &times; 100%</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128203;</div>
+                            <h4>周报提交率</h4>
+                            <p>本周已提交周报的人数比例。周报是团队信息同步的核心机制。</p>
+                            <div class="guide-formula">
+                                <div><strong>提交率</strong> = 已提交人数 / 团队总人数 &times; 100%</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#9878;</div>
+                            <h4>人均负载 &amp; 负载均衡</h4>
+                            <p>人均在途任务数。负载均衡用基尼系数衡量，越接近 0 越均衡。</p>
+                            <div class="guide-formula">
+                                <div><strong>人均</strong> = 在途任务 / 有任务的执行者数</div>
+                                <div><strong>均衡</strong> = 1 - 基尼系数（0~100）</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#11088;</div>
+                            <h4>本周之星 / 过载名单</h4>
+                            <p>按完成任务数排名前三为本周之星。进行中 &ge;6 个标记为过载，需关注或分流。</p>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128197;</div>
+                            <h4>逾期年龄分布</h4>
+                            <p>按逾期天数分组统计：1~7 天 / 8~30 天 / &gt;30 天。帮助识别"僵尸任务"。</p>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128308;</div>
+                            <h4>连续未交周报</h4>
+                            <p>统计每人连续未提交周报的周数。连续 &ge;2 周标红预警。</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="guide-section" id="guide-lifecycle">
+                    <div class="guide-header">
+                        <div class="guide-icon" style="background:var(--warning-soft);color:var(--warning);">&#9851;</div>
+                        <div>
+                            <h2>生命周期指标说明</h2>
+                            <p>追踪任务从创建到完成的完整流转过程，识别瓶颈与效率卡点</p>
+                        </div>
+                    </div>
+                    <div class="guide-grid">
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128640;</div>
+                            <h4>吞吐量 KPI</h4>
+                            <p>本周新增、完成、在途、燃烧率四项核心吞吐指标。</p>
+                            <div class="guide-formula">
+                                <div><span class="guide-badge blue">新增</span> 本周创建的任务数</div>
+                                <div><span class="guide-badge green">完成</span> 本周标记完成的任务数</div>
+                                <div><span class="guide-badge purple">在途</span> 当前 status=0 的任务总数</div>
+                                <div><span class="guide-badge orange">燃烧率</span> = 完成 / 新增（&ge;1 健康）</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128200;</div>
+                            <h4>每周吞吐趋势</h4>
+                            <p>近 8 周每周的新增 vs 完成对比。净变化 = 新增 - 完成，正值表示任务堆积。</p>
+                            <div class="guide-formula">
+                                <div><strong>堆积</strong>：净变化 &gt; 10（严重）</div>
+                                <div><strong>累积</strong>：0 &lt; 净变化 &le; 10（轻微）</div>
+                                <div><strong>消化</strong>：净变化 &lt; 0（理想）</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#9201;</div>
+                            <h4>平均周期时间</h4>
+                            <p>已完成任务从创建到完成的平均天数。反映团队整体交付速度。</p>
+                            <div class="guide-formula">
+                                <div><strong>周期</strong> = AVG(updated_at - create_date)</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#127758;</div>
+                            <h4>任务来源占比</h4>
+                            <p>任务来自哪里：人工创建、AI 解析会议纪要、或未知来源。</p>
+                            <div class="guide-formula">
+                                <div>source 字段：manual / ai / meeting / null</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128229;</div>
+                            <h4>各环节转化率（漏斗）</h4>
+                            <p>从"创建"到"有进展"到"已完成"的转化漏斗。暴露执行断层。</p>
+                            <div class="guide-formula">
+                                <div><strong>进展率</strong> = 有进展数 / 创建总数</div>
+                                <div><strong>完成率</strong> = 已完成数 / 创建总数</div>
+                            </div>
+                        </div>
+                        <div class="guide-card">
+                            <div class="guide-card-icon">&#128293;</div>
+                            <h4>本周活跃任务</h4>
+                            <p>本周有进展更新的任务列表。按更新时间倒序，标注进展来源（人工 / AI / 会议纪要）。</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    {% raw %}
+    <script>
+        let dashboardData = {};
+
+        function switchTab(viewName, btn) {
+            document.querySelectorAll('.dash-tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.dash-view').forEach(v => v.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById('view-' + viewName).classList.add('active');
+
+            if (viewName === 'health') loadHealth();
+            if (viewName === 'lifecycle') loadLifecycle();
+        }
+
+        function switchGuideSection(sectionId, btn) {
+            document.querySelectorAll('.guide-nav-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.guide-section').forEach(s => s.classList.remove('active'));
+            btn.classList.add('active');
+            document.getElementById(sectionId).classList.add('active');
+        }
+
+        function toggleSection(bodyId, iconId) {
+            const body = document.getElementById(bodyId);
+            const icon = document.getElementById(iconId);
+            body.classList.toggle('open');
+            icon.textContent = body.classList.contains('open') ? '\u25BE' : '\u25B8';
+        }
+
+        // ========== 作战室 ==========
+        async function loadWarroom() {
+            const res = await fetch('/api/todos/dashboard/overview');
+            const d = await res.json();
+            dashboardData.overview = d;
+            renderOverview(d);
+            renderWarroomDelayed(d.top_delayed);
+            renderWarroomDue(d.due_soon);
+            renderWarroomWorkload(d.workload);
+            renderWarroomReport(d.report_status, d.report_submitted, d.report_total);
+            renderWarroomTrend(d.weekly_trend);
+            updateLastUpdated();
+        }
+
+        function renderOverview(d) {
+            document.getElementById('ov-warroom').innerHTML = `
+                <span class="ov-week">第${d.current_week}周</span>
+                <span class="ov-sep">|</span>
+                <a class="ov-item" href="/todos"><span class="ov-num">${d.unfinished}</span><span class="ov-label">未完成</span></a>
+                <a class="ov-item ov-danger" href="/todos?filter=delayed"><span class="ov-num">${d.delayed}</span><span class="ov-label">已延迟</span></a>
+                <a class="ov-item ov-warning" href="/todos"><span class="ov-num">${d.due_this_week}</span><span class="ov-label">本周到期</span></a>
+                <a class="ov-item ov-primary" href="/todos"><span class="ov-num">${d.new_this_week}</span><span class="ov-label">本周新增</span></a>
+                <span class="ov-sep">|</span>
+                <a class="ov-item ${d.report_submitted < d.report_total ? 'ov-danger' : 'ov-success'}" href="/weekly-report">
+                    <span class="ov-num">${d.report_submitted}/${d.report_total}</span><span class="ov-label">周报提交</span>
+                </a>
+            `;
+        }
+
+        function renderWarroomDelayed(list) {
+            const el = document.getElementById('warroom-delayed');
+            if (!list || list.length === 0) { el.innerHTML = '<div class="empty" style="padding:20px;">暂无延迟任务</div>'; return; }
+            el.innerHTML = list.map(item => `
+                <div class="dash-table-row ${item.delay_days > 7 ? 'danger' : ''}">
+                    <div class="col-name" title="${item.task_name}">${item.task_name}</div>
+                    <div>${item.executor_name || '未分配'}</div>
+                    <div class="col-num" style="color:var(--danger);font-weight:600;">${item.delay_days}天</div>
+                    <div class="col-date">${item.plan_date || ''}</div>
+                    <div class="col-action"><a href="/todos" class="btn btn-sm btn-ghost">详情</a></div>
+                </div>
+            `).join('');
+        }
+
+        function renderWarroomDue(list) {
+            const el = document.getElementById('warroom-due');
+            if (!list || list.length === 0) { el.innerHTML = '<div class="empty" style="padding:20px;">暂无即将到期任务</div>'; return; }
+            el.innerHTML = list.map(item => `
+                <div class="dash-table-row ${item.days_left <= 3 ? 'warning' : ''}">
+                    <div class="col-name" title="${item.task_name}">${item.task_name}</div>
+                    <div>${item.executor_name || '未分配'}</div>
+                    <div class="col-num">${item.days_left}天</div>
+                    <div class="col-date">${item.plan_date}</div>
+                    <div class="col-action"><a href="/todos" class="btn btn-sm btn-ghost">详情</a></div>
+                </div>
+            `).join('');
+        }
+
+        function renderWarroomWorkload(list) {
+            const el = document.getElementById('warroom-workload');
+            if (!list || list.length === 0) { el.innerHTML = '<div class="empty" style="padding:20px;">暂无数据</div>'; return; }
+            const maxVal = Math.max(...list.map(x => x.in_progress), 1);
+            el.innerHTML = list.map(item => {
+                const pct = Math.min((item.in_progress / maxVal) * 100, 100);
+                const barClass = item.in_progress >= 8 ? 'danger' : (item.in_progress >= 5 ? 'warn' : '');
+                return `
+                <div class="dash-workload-item">
+                    <div class="dash-workload-name">${item.executor_name}</div>
+                    <div class="dash-workload-bar-wrap"><div class="dash-workload-bar ${barClass}" style="width:${pct}%"></div></div>
+                    <div class="dash-workload-num">${item.in_progress}</div>
+                    ${item.delayed > 0 ? `<span class="task-tag tag-delay" style="margin-left:4px;">${item.delayed}</span>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        function renderWarroomReport(status, submitted, total) {
+            const el = document.getElementById('warroom-report');
+            const allOk = submitted >= total;
+            el.innerHTML = `
+                <div class="dash-report-box">
+                    <div><span class="dash-report-ok">已提交 ${submitted} 人</span>${status.submitted.length > 0 ? `<div class="dash-report-names">${status.submitted.join('、')}</div>` : ''}</div>
+                    ${!allOk ? `<div style="margin-top:10px;"><span class="dash-report-miss">未提交 ${status.missing.length} 人</span><div class="dash-report-names" style="color:var(--danger);">${status.missing.join('、')}</div></div>` : ''}
+                </div>
+            `;
+        }
+
+        function renderWarroomTrend(trend) {
+            const el = document.getElementById('warroom-trend');
+            if (!trend || trend.length === 0) { el.innerHTML = '<div class="empty">暂无趋势数据</div>'; return; }
+            const maxVal = Math.max(...trend.map(t => Math.max(t.created, t.completed)), 1);
+            el.innerHTML = `
+                <div style="display:flex;align-items:center;gap:16px;margin-bottom:8px;font-size:12px;color:var(--n-500);">
+                    <span><span style="display:inline-block;width:10px;height:10px;background:var(--primary);border-radius:2px;margin-right:4px;"></span>新增</span>
+                    <span><span style="display:inline-block;width:10px;height:10px;background:var(--success);border-radius:2px;margin-right:4px;"></span>完成</span>
+                </div>
+                <div class="dash-trend-line">
+                    ${trend.map(t => `
+                        <div class="dash-trend-col">
+                            <div class="dash-trend-bars">
+                                <div class="dash-trend-bar created" style="height:${Math.max((t.created/maxVal)*50,4)}px" title="新增 ${t.created}"></div>
+                                <div class="dash-trend-bar completed" style="height:${Math.max((t.completed/maxVal)*50,4)}px" title="完成 ${t.completed}"></div>
+                            </div>
+                            <div class="dash-trend-label">W${t.week}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        async function loadHeatmap() {
+            try {
+                const res = await fetch('/api/todos/heatmap');
+                const data = await res.json();
+                const container = document.getElementById('warroom-heatmap');
+                if (!data.weeks || data.weeks.length === 0) { container.innerHTML = '<span style="font-size:12px;color:var(--n-400);">暂无数据</span>'; return; }
+                const maxCount = data.max_count || 1;
+                const thresholds = [{min:1,class:'l1'},{min:Math.max(2,Math.floor(maxCount/4)),class:'l2'},{min:Math.max(3,Math.floor(maxCount/2)),class:'l3'},{min:Math.max(4,Math.floor(maxCount*3/4)),class:'l4'}];
+                let html = '<div style="display:flex;align-items:center;gap:8px;"><span style="font-size:12px;color:var(--n-400);white-space:nowrap;">任务更新</span><div class="heatmap-grid-inline">';
+                data.weeks.forEach(week => {
+                    week.forEach(day => {
+                        let cls = '';
+                        if (day.count > 0) { for (let i = thresholds.length - 1; i >= 0; i--) { if (day.count >= thresholds[i].min) { cls = thresholds[i].class; break; } } if (!cls) cls = 'l1'; }
+                        html += '<div class="heatmap-cell-inline ' + cls + '" title="' + day.date + ': ' + day.count + ' 个更新"></div>';
+                    });
+                });
+                html += '</div><div style="display:flex;align-items:center;gap:3px;margin-left:4px;font-size:11px;color:var(--n-400);"><span>少</span><div style="width:10px;height:10px;background:var(--n-200);border-radius:2px;"></div><div style="width:10px;height:10px;background:#52c41a;border-radius:2px;"></div><span>多</span></div></div>';
+                container.innerHTML = html;
+            } catch (e) { document.getElementById('warroom-heatmap').innerHTML = '<span style="font-size:12px;color:var(--n-400);">加载失败</span>'; }
+        }
+
+        // ========== 健康度 ==========
+        async function loadHealth() {
+            const res = await fetch('/api/todos/dashboard/health');
+            const d = await res.json();
+            dashboardData.health = d;
+            renderHealth(d);
+            updateLastUpdated();
+        }
+
+        function renderHealth(d) {
+            const scoreClass = d.health_score >= 80 ? 'good' : (d.health_score >= 60 ? 'warn' : 'bad');
+            const deltaSign = (v) => v > 0 ? '↑' : (v < 0 ? '↓' : '→');
+            const deltaClass = (v) => v > 0 ? 'up' : (v < 0 ? 'down' : '');
+
+            let html = `
+                <div class="health-score">
+                    <div>
+                        <div class="health-score-num">${d.health_score}</div>
+                        <div class="health-score-detail">团队健康度 /100</div>
+                    </div>
+                    <div style="flex:1;max-width:320px;">
+                        <div class="health-score-bar-wrap"><div class="health-score-bar ${scoreClass}" style="width:${d.health_score}%"></div></div>
+                        <div class="health-score-detail">由 完成率(35%) + 准时率(30%) + 周报合规(20%) + 负载均衡(15%) 加权</div>
+                    </div>
+                </div>
+
+                <div class="health-kpi-grid">
+                    <div class="health-kpi">
+                        <div class="kpi-num" style="color:var(--primary);">${d.completion_rate}%</div>
+                        <div class="kpi-label">任务完成率</div>
+                        <div class="kpi-delta ${deltaClass(d.vs_last_week.completion_rate)}">${deltaSign(d.vs_last_week.completion_rate)} ${Math.abs(d.vs_last_week.completion_rate)}%</div>
+                    </div>
+                    <div class="health-kpi">
+                        <div class="kpi-num" style="color:var(--success);">${d.ontime_rate}%</div>
+                        <div class="kpi-label">按时完成率</div>
+                        <div class="kpi-delta" style="color:var(--n-400);">已完成且未逾期</div>
+                    </div>
+                    <div class="health-kpi">
+                        <div class="kpi-num" style="color:var(--warning);">${d.report_rate}%</div>
+                        <div class="kpi-label">周报提交率</div>
+                        <div class="kpi-delta ${deltaClass(d.vs_last_week.report_rate)}">${deltaSign(d.vs_last_week.report_rate)} ${Math.abs(d.vs_last_week.report_rate)}%</div>
+                    </div>
+                    <div class="health-kpi">
+                        <div class="kpi-num" style="color:var(--danger);">${d.avg_load}</div>
+                        <div class="kpi-label">人均负载</div>
+                        <div class="kpi-delta" style="color:var(--n-400);">进行中任务/人</div>
+                    </div>
+                </div>
+
+                <div class="dash-grid">
+                    <div>
+                        <div class="dash-section-title">本周之星</div>
+                        <div>
+                            ${d.top_performers.map((p, i) => `
+                                <div class="rank-item">
+                                    <div class="rank-medal ${i===0?'gold':(i===1?'silver':(i===2?'bronze':'other'))}">${i+1}</div>
+                                    <div class="rank-name">${p.executor_name}</div>
+                                    <div class="rank-num">完成 ${p.completed_count} 个</div>
+                                </div>
+                            `).join('') || '<div class="empty" style="padding:20px;">暂无数据</div>'}
+                        </div>
+
+                        <div class="dash-section-title" style="margin-top:20px;">需要关注</div>
+                        <div>
+                            ${d.overloaded.length > 0 ? `<div style="font-size:13px;color:var(--n-600);margin-bottom:8px;">过载人员（进行中≥6个）</div>` : ''}
+                            ${d.overloaded.map(p => `
+                                <div class="dash-table-row" style="grid-template-columns: 1fr 80px 60px;">
+                                    <div class="col-name">${p.executor_name}</div>
+                                    <div>${p.in_progress}个进行中</div>
+                                    <div style="color:var(--danger);font-weight:600;">${p.delayed}个延迟</div>
+                                </div>
+                            `).join('')}
+                            ${d.report_missing.length > 0 ? `
+                                <div style="font-size:13px;color:var(--n-600);margin:12px 0 8px;">未交周报人员</div>
+                                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                                    ${d.report_missing.map(name => `<span class="task-tag tag-delay">${name}</span>`).join('')}
+                                </div>
+                            ` : ''}
+                            ${d.overloaded.length === 0 && d.report_missing.length === 0 ? '<div class="empty" style="padding:20px;">一切正常</div>' : ''}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="dash-section-title">逾期任务年龄分布</div>
+                        <div>
+                            ${Object.entries(d.delay_distribution).map(([label, cnt], i) => `
+                                <div class="dist-bar">
+                                    <div class="dist-label">${label}</div>
+                                    <div class="dist-track"><div class="dist-fill d${i+1}" style="width:100%">${cnt}</div></div>
+                                    <div class="dist-count">${cnt}</div>
+                                </div>
+                            `).join('') || '<div class="empty" style="padding:20px;">暂无逾期任务</div>'}
+                        </div>
+
+                        <div class="dash-section-title" style="margin-top:20px;">连续未交周报</div>
+                        <div>
+                            ${d.report_streaks.map(s => `
+                                <div class="dash-table-row" style="grid-template-columns: 1fr 80px;">
+                                    <div class="col-name">${s.name}</div>
+                                    <div style="color:var(--danger);font-weight:600;">连续 ${s.weeks} 周</div>
+                                </div>
+                            `).join('') || '<div class="empty" style="padding:20px;">全员按时提交</div>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('health-content').innerHTML = html;
+        }
+
+        // ========== 生命周期 ==========
+        async function loadLifecycle() {
+            const res = await fetch('/api/todos/dashboard/lifecycle');
+            const d = await res.json();
+            dashboardData.lifecycle = d;
+            renderLifecycle(d);
+            updateLastUpdated();
+        }
+
+        function renderLifecycle(d) {
+            const throughput = d.throughput;
+            const burnColor = throughput.burn_rate >= 1 ? 'var(--success)' : (throughput.burn_rate >= 0.5 ? 'var(--warning)' : 'var(--danger)');
+
+            let html = `
+                <div class="lifecycle-kpi">
+                    <div class="lifecycle-kpi-item">
+                        <div class="kpi-num" style="color:var(--primary);">${throughput.created}</div>
+                        <div class="kpi-label">本周新增</div>
+                    </div>
+                    <div class="lifecycle-kpi-item">
+                        <div class="kpi-num" style="color:var(--success);">${throughput.completed}</div>
+                        <div class="kpi-label">本周完成</div>
+                    </div>
+                    <div class="lifecycle-kpi-item">
+                        <div class="kpi-num" style="color:var(--n-700);">${throughput.in_progress}</div>
+                        <div class="kpi-label">在途任务</div>
+                    </div>
+                    <div class="lifecycle-kpi-item">
+                        <div class="kpi-num" style="color:${burnColor};">${throughput.burn_rate}</div>
+                        <div class="kpi-label">燃烧率（完成/新增）</div>
+                    </div>
+                    <div class="lifecycle-kpi-item">
+                        <div class="kpi-num" style="color:var(--n-700);">${d.avg_cycle_days}天</div>
+                        <div class="kpi-label">平均周期时间</div>
+                    </div>
+                </div>
+
+                <div class="dash-grid" style="grid-template-columns: 1fr 1fr;">
+                    <div>
+                        <div class="dash-section-title">近8周任务吞吐</div>
+                        <div class="throughput-table">
+                            <div class="tp-header">
+                                <div>周次</div>
+                                <div style="text-align:right;">新增</div>
+                                <div style="text-align:right;">完成</div>
+                                <div style="text-align:right;">净变化</div>
+                                <div>状态</div>
+                            </div>
+                            ${d.burn_data.map(b => {
+                                const status = b.net > 10 ? '堆积' : (b.net > 0 ? '累积' : (b.net < 0 ? '消化' : '持平'));
+                                const statusClass = b.net > 10 ? 'tag-delay' : (b.net > 0 ? 'tag-warning' : (b.net < 0 ? 'tag-success' : 'tag-gray'));
+                                return `
+                                <div class="tp-row ${b.week === d.current_week ? 'tp-current' : ''}">
+                                    <div><strong>W${b.week}</strong></div>
+                                    <div style="text-align:right;color:var(--primary);font-weight:600;">${b.created}</div>
+                                    <div style="text-align:right;color:var(--success);font-weight:600;">${b.completed}</div>
+                                    <div style="text-align:right;font-weight:600;color:${b.net > 0 ? 'var(--danger)' : (b.net < 0 ? 'var(--success)' : 'var(--n-500)')};">${b.net > 0 ? '+' + b.net : b.net}</div>
+                                    <div><span class="task-tag ${statusClass}">${status}</span></div>
+                                </div>
+                                `;
+                            }).join('')}
+                        </div>
+
+                        <div class="dash-section-title" style="margin-top:20px;">任务来源占比</div>
+                        <div class="source-pie">
+                            <div class="source-legend">
+                                ${Object.entries(d.source_distribution).map(([src, cnt], i) => {
+                                    const colors = ['var(--primary)', 'var(--success)', 'var(--warning)', 'var(--info)', 'var(--n-400)'];
+                                    const labels = {'manual':'人工创建', 'ai':'AI解析', 'meeting':'会议纪要', null:'未分类'};
+                                    return `<div class="source-legend-item"><div class="source-dot" style="background:${colors[i % colors.length]}"></div><span>${labels[src] || src}: ${cnt}</span></div>`;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="dash-section-title">各环节转化率</div>
+                        <div class="funnel-wrap">
+                            <div class="funnel-step s1"><span>创建任务</span><span>${d.funnel.created}</span></div>
+                            <div class="funnel-arrow">&#9660;</div>
+                            <div class="funnel-step s2"><span>有进展</span><span>${d.funnel.has_progress} (${d.funnel.progress_rate}%)</span></div>
+                            <div class="funnel-arrow">&#9660;</div>
+                            <div class="funnel-step s3"><span>已完成</span><span>${d.funnel.completed} (${d.funnel.completion_rate}%)</span></div>
+                        </div>
+
+                        <div class="dash-section-title" style="margin-top:20px;">本周活跃任务</div>
+                        <div>
+                            ${d.recent_active.map(a => `
+                                <div class="active-list-item">
+                                    <span class="active-type ${a.progress_type || 'human'}">${{human:'人工', ai:'AI', meeting:'纪要'}[a.progress_type || 'human']}</span>
+                                    <div class="active-text" title="${a.progress_text}">${a.task_name} · ${a.progress_text}</div>
+                                    <div class="active-meta">${a.executor_name || '未分配'}</div>
+                                </div>
+                            `).join('') || '<div class="empty" style="padding:20px;">本周暂无进展更新</div>'}
+                        </div>
+                    </div>
+                </div>
+            `;
+            document.getElementById('lifecycle-content').innerHTML = html;
+        }
+
+        function updateLastUpdated() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            document.getElementById('last-updated').textContent = '更新于 ' + timeStr;
+        }
+
+        function refreshCurrentTab() {
+            const activeTab = document.querySelector('.dash-tab.active');
+            if (!activeTab) return;
+            const viewName = activeTab.getAttribute('onclick').match(/switchTab\('([^']+)'/);
+            if (!viewName) return;
+            switch (viewName[1]) {
+                case 'warroom': loadWarroom(); loadHeatmap(); break;
+                case 'health': loadHealth(); break;
+                case 'lifecycle': loadLifecycle(); break;
+            }
+        }
+
+        // 每5分钟自动刷新当前Tab
+        setInterval(refreshCurrentTab, 300000);
+
+        // 页面从后台切回时刷新
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) refreshCurrentTab();
+        });
+
+        // 初始化
+        loadWarroom();
+        loadHeatmap();
+    </script>
+    {% endraw %}
+</body>
+</html>

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>待办管理 - DC运维周报</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">&#128203;</div>
+                <span>DC运维周报</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/guide">
+                    <span class="nav-icon">&#127968;</span>
+                    <span>首页</span>
+                </a>
+                <a href="/">
+                    <span class="nav-icon">&#128200;</span>
+                    <span>仪表盘</span>
+                </a>
+                <a href="/todos" class="active">
+                    <span class="nav-icon">&#128221;</span>
+                    <span>待办管理</span>
+                </a>
+                <a href="/weekly-report">
+                    <span class="nav-icon">&#128203;</span>
+                    <span>周报填写</span>
+                </a>
+                <a href="/meeting">
+                    <span class="nav-icon">&#129302;</span>
+                    <span>会议纪要</span>
+                </a>
+                <a href="/meeting-room">
+                    <span class="nav-icon">&#127970;</span>
+                    <span>会议室</span>
+                </a>
+                <a href="/profile">
+                    <span class="nav-icon">&#128100;</span>
+                    <span>个人中心</span>
+                </a>
+            </nav>
+            {% if user %}
+            <div class="sidebar-user">
+                <div class="user-avatar">{{ (user.name or user.ou_id)[0] }}</div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.name or user.ou_id }}</div>
+                    <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
+                </div>
+                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+            </div>
+            {% endif %}
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <h1>待办管理</h1>
+                <div class="subtitle">本周第<span id="current-week">-</span>周 · 共 <span id="header-total">-</span> 个待办</div>
+            </div>
+
+            <!-- 紧凑统计 -->
+            <div class="inline-stats" id="inline-stats">
+                <div class="stat active" onclick="setFilter('all')">
+                    <span class="stat-num" id="stat-total">-</span>
+                    <span class="stat-label">全部</span>
+                </div>
+                <div class="stat" onclick="setFilter('delayed')">
+                    <span class="stat-num" id="stat-delayed">-</span>
+                    <span class="stat-label">已延迟</span>
+                </div>
+                <div class="stat" onclick="setFilter('has-progress')">
+                    <span class="stat-num" id="stat-has-progress">-</span>
+                    <span class="stat-label">有进展</span>
+                </div>
+                <div class="stat" onclick="setFilter('no-progress')">
+                    <span class="stat-num" id="stat-no-progress">-</span>
+                    <span class="stat-label">无进展</span>
+                </div>
+            </div>
+
+            <!-- 工具栏 -->
+            <div class="toolbar">
+                <div class="toolbar-search">
+                    <input type="text" id="search-input" placeholder="搜索任务名称..." oninput="loadTodos()">
+                </div>
+                <select class="filter-select" id="filter-executor" onchange="loadTodos()">
+                    <option value="">负责人</option>
+                </select>
+                <select class="filter-select" id="filter-status" onchange="loadTodos()">
+                    <option value="">状态</option>
+                    <option value="false">进行中</option>
+                    <option value="true">已完成</option>
+                </select>
+                <select class="filter-select" id="filter-type" onchange="loadTodos()">
+                    <option value="all">全部</option>
+                    <option value="delayed">已延迟</option>
+                    <option value="has-progress">有进展</option>
+                    <option value="no-progress">无进展</option>
+                </select>
+                <div class="toolbar-spacer"></div>
+                <button class="btn btn-primary" onclick="openCreateModal()">+ 新建待办</button>
+            </div>
+
+            <!-- 任务列表 -->
+            <div class="task-list" id="task-list">
+                <div class="empty">加载中...</div>
+            </div>
+
+            <!-- 折叠热力图 -->
+            <div style="margin-top: 24px;">
+                <div class="collapsible-header" onclick="toggleHeatmap()">
+                    <h3>任务更新热力图</h3>
+                    <span id="heatmap-toggle-icon">&#9662;</span>
+                </div>
+                <div class="collapsible-body open" id="heatmap-body">
+                    <div class="heatmap-bar" id="heatmap-bar">
+                        <span style="font-size:12px;color:var(--n-400);">暂无数据</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新建弹窗 -->
+    <div id="create-modal" class="modal-overlay" style="display:none;">
+        <div class="modal" style="max-width:440px;">
+            <div class="modal-header">
+                <h3>新建待办</h3>
+                <button class="modal-close" onclick="closeCreateModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <form id="create-form">
+                    <div class="form-group">
+                        <label>任务名称 *</label>
+                        <input type="text" id="create-task-name" class="form-control" placeholder="请输入任务名称..." required>
+                    </div>
+                    <div class="form-group">
+                        <label>负责人</label>
+                        <select id="create-executor" class="form-control">
+                            <option value="">未分配</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>计划完成时间</label>
+                        <input type="date" id="create-plan-date" class="form-control">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" onclick="closeCreateModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveNewTodo()">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 详情弹窗 -->
+    <div id="detail-modal" class="modal-overlay" style="display:none;">
+        <div class="modal detail-modal">
+            <div class="modal-header">
+                <h3>任务详情</h3>
+                <button class="modal-close" onclick="closeDetailModal()">&times;</button>
+            </div>
+            <div class="modal-body detail-modal-body">
+                <div class="detail-left">
+                    <div>
+                        <div class="detail-task-name" id="detail-task-name">-</div>
+                        <div class="detail-meta-grid">
+                            <div class="label">负责人</div>
+                            <div class="value" id="detail-executor">-</div>
+                            <div class="label">创建时间</div>
+                            <div class="value" id="detail-create-date">-</div>
+                            <div class="label">计划完成</div>
+                            <div class="value">
+                                <span id="detail-plan-date">-</span>
+                                <button class="edit-btn" onclick="togglePlanDateEdit()">修改</button>
+                            </div>
+                            <div class="label">当前状态</div>
+                            <div class="value" id="detail-delay">-</div>
+                        </div>
+                        <div class="plan-date-editor" id="plan-date-editor">
+                            <input type="date" id="edit-plan-date-input">
+                            <button class="btn btn-sm btn-primary" onclick="savePlanDate()">保存</button>
+                            <button class="btn btn-sm btn-ghost" onclick="togglePlanDateEdit()">取消</button>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="detail-section-title">最新进展</div>
+                        <div class="detail-progress-box" id="detail-progress"></div>
+                    </div>
+                    <div style="margin-top:auto;">
+                        <div class="detail-section-title">提交进展</div>
+                        <div class="progress-form">
+                            <textarea id="new-progress-text" placeholder="输入本周进展更新..."></textarea>
+                            <div class="progress-form-actions">
+                                <button class="btn btn-primary" onclick="submitProgress()">提交</button>
+                                <button class="btn btn-ghost" onclick="toggleTodoComplete()" id="btn-toggle-complete">标记完成</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="detail-right">
+                    <div class="gantt-container">
+                        <div class="gantt-title">周维度时间轴</div>
+                        <div class="gantt-scroll">
+                            <div class="gantt-timeline" id="gantt-timeline"></div>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="detail-section-title">历史进展</div>
+                        <div class="history-list" id="history-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let users = [];
+        let currentFilter = 'all';
+        let currentTodoId = null;
+        let currentTodoData = null;
+
+        // 计算当前周数
+        const baseDate = new Date(2026, 3, 7);
+        const now = new Date();
+        const diffDays = Math.floor((now - baseDate) / (1000 * 60 * 60 * 24));
+        const weekNum = 15 + Math.floor(diffDays / 7);
+        document.getElementById('current-week').textContent = weekNum;
+
+        async function loadStats() {
+            try {
+                const res = await fetch('/api/todos/stats');
+                const stats = await res.json();
+                document.getElementById('stat-total').textContent = stats.total;
+                document.getElementById('stat-delayed').textContent = stats.delayed;
+                document.getElementById('stat-has-progress').textContent = stats.has_progress;
+                document.getElementById('stat-no-progress').textContent = stats.no_progress;
+                document.getElementById('header-total').textContent = stats.total;
+            } catch (e) {
+                console.error('加载统计失败:', e);
+            }
+        }
+
+        async function loadHeatmap() {
+            try {
+                const res = await fetch('/api/todos/heatmap');
+                const data = await res.json();
+                renderHeatmap(data);
+            } catch (e) {
+                console.error('加载热力图失败:', e);
+            }
+        }
+
+        function renderHeatmap(data) {
+            const container = document.getElementById('heatmap-bar');
+            if (!data.weeks || data.weeks.length === 0) {
+                container.innerHTML = '<span style="font-size:12px;color:var(--n-400);">暂无数据</span>';
+                return;
+            }
+            const maxCount = data.max_count || 1;
+            const thresholds = [
+                { min: 1, class: 'l1' },
+                { min: Math.max(2, Math.floor(maxCount / 4)), class: 'l2' },
+                { min: Math.max(3, Math.floor(maxCount / 2)), class: 'l3' },
+                { min: Math.max(4, Math.floor(maxCount * 3 / 4)), class: 'l4' },
+            ];
+            let html = '<div class="heatmap-grid-inline">';
+            data.weeks.forEach(week => {
+                week.forEach(day => {
+                    let cls = '';
+                    if (day.count > 0) {
+                        for (let i = thresholds.length - 1; i >= 0; i--) {
+                            if (day.count >= thresholds[i].min) { cls = thresholds[i].class; break; }
+                        }
+                        if (!cls) cls = 'l1';
+                    }
+                    html += '<div class="heatmap-cell-inline ' + cls + '" title="' + day.date + ': ' + day.count + ' 个更新"></div>';
+                });
+            });
+            html += '</div>';
+            html += '<div style="display:flex;align-items:center;gap:4px;margin-left:8px;font-size:11px;color:var(--n-400);">';
+            html += '<span>少</span><div style="width:10px;height:10px;background:var(--n-200);border-radius:2px;"></div>';
+            html += '<div style="width:10px;height:10px;background:#b7eb8f;border-radius:2px;"></div>';
+            html += '<div style="width:10px;height:10px;background:#52c41a;border-radius:2px;"></div>';
+            html += '<span>多</span></div>';
+            container.innerHTML = html;
+        }
+
+        function toggleHeatmap() {
+            const body = document.getElementById('heatmap-body');
+            const icon = document.getElementById('heatmap-toggle-icon');
+            body.classList.toggle('open');
+            icon.textContent = body.classList.contains('open') ? '\u25BE' : '\u25B8';
+        }
+
+        async function loadUsers() {
+            const res = await fetch('/api/users');
+            users = await res.json();
+            const filterSelect = document.getElementById('filter-executor');
+            const createSelect = document.getElementById('create-executor');
+            users.forEach(u => {
+                filterSelect.innerHTML += '<option value="' + u.id + '">' + u.name + '</option>';
+                createSelect.innerHTML += '<option value="' + u.id + '">' + u.name + '</option>';
+            });
+        }
+
+        async function loadTodos() {
+            const list = document.getElementById('task-list');
+            list.innerHTML = '<div class="loading">加载中...</div>';
+
+            const params = new URLSearchParams();
+            const search = document.getElementById('search-input').value;
+            if (search) params.append('search', search);
+            const executor = document.getElementById('filter-executor').value;
+            if (executor) params.append('executor_id', executor);
+            const status = document.getElementById('filter-status').value;
+            if (status) params.append('status', status);
+            const typeFilter = document.getElementById('filter-type').value;
+            if (typeFilter === 'delayed') {
+                params.append('is_delayed', 'true');
+                params.append('status', 'false');
+            } else if (typeFilter === 'has-progress') {
+                params.append('has_progress', 'true');
+                params.append('status', 'false');
+            } else if (typeFilter === 'no-progress') {
+                params.append('has_progress', 'false');
+                params.append('status', 'false');
+            }
+
+            let url = '/api/todos';
+            if (params.toString()) url += '?' + params.toString();
+
+            try {
+                const res = await fetch(url);
+                const todos = await res.json();
+                if (todos.length === 0) {
+                    list.innerHTML = '<div class="empty">暂无待办事项</div>';
+                    return;
+                }
+                list.innerHTML = todos.map(todo => renderTaskRow(todo)).join('');
+            } catch (e) {
+                list.innerHTML = '<div class="empty">加载失败</div>';
+            }
+        }
+
+        function renderTaskRow(todo) {
+            const isDelayed = todo.delay_days > 0 && !todo.status;
+            const hasProgress = todo.has_progress;
+            let statusClass = '';
+            if (isDelayed) statusClass = 'status-delayed';
+            else if (hasProgress) statusClass = 'status-ontime';
+            else statusClass = 'status-warning';
+
+            let statusTag = '';
+            if (todo.status) statusTag = '<span class="task-tag tag-done">已完成</span>';
+            else if (isDelayed) statusTag = '<span class="task-tag tag-delay">延迟' + todo.delay_days + '天</span>';
+            else if (hasProgress) statusTag = '<span class="task-tag tag-doing">有进展</span>';
+            else statusTag = '<span class="task-tag tag-warn">无进展</span>';
+
+            const completedClass = todo.status ? 'completed' : '';
+
+            return '<div class="task-row ' + statusClass + ' ' + completedClass + '" onclick="openDetailModal(' + todo.id + ')">' +
+                '<input type="checkbox" class="task-check" ' + (todo.status ? 'checked' : '') + ' onclick="event.stopPropagation(); toggleTodo(' + todo.id + ')">' +
+                '<div class="task-name" title="' + escapeHtml(todo.task_name) + '">' + escapeHtml(todo.task_name) + '</div>' +
+                '<div class="task-meta">' +
+                    '<div class="task-meta-col w-executor">' + (todo.executor_name || '未分配') + '</div>' +
+                    '<div class="task-meta-col w-date">' + (todo.plan_date || '无计划') + '</div>' +
+                    statusTag +
+                '</div>' +
+                '<div class="task-actions" onclick="event.stopPropagation()">' +
+                    '<button class="btn btn-sm btn-ghost" onclick="event.stopPropagation(); openDetailModal(' + todo.id + ')">详情</button>' +
+                    '<button class="btn btn-sm btn-danger" onclick="event.stopPropagation(); deleteTodo(' + todo.id + ')">删除</button>' +
+                '</div>' +
+            '</div>';
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function setFilter(type) {
+            document.getElementById('filter-type').value = type;
+            document.querySelectorAll('.inline-stats .stat').forEach(s => s.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            loadTodos();
+        }
+
+        async function toggleTodo(id) {
+            await fetch('/api/todos/' + id + '/toggle', { method: 'POST' });
+            loadStats();
+            loadTodos();
+        }
+
+        async function deleteTodo(id) {
+            if (!confirm('确定删除此待办？')) return;
+            await fetch('/api/todos/' + id, { method: 'DELETE' });
+            loadStats();
+            loadTodos();
+        }
+
+        function openCreateModal() {
+            document.getElementById('create-form').reset();
+            document.getElementById('create-modal').style.display = 'flex';
+        }
+        function closeCreateModal() {
+            document.getElementById('create-modal').style.display = 'none';
+        }
+        async function saveNewTodo() {
+            const taskName = document.getElementById('create-task-name').value.trim();
+            const executorId = document.getElementById('create-executor').value || null;
+            const planDate = document.getElementById('create-plan-date').value || null;
+            if (!taskName) { alert('请输入任务名称'); return; }
+            await fetch('/api/todos', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ task_name: taskName, executor_id: executorId, plan_date: planDate, create_date: new Date().toISOString().split('T')[0] })
+            });
+            closeCreateModal();
+            loadStats();
+            loadTodos();
+        }
+
+        async function openDetailModal(todoId) {
+            currentTodoId = todoId;
+            document.getElementById('detail-modal').style.display = 'flex';
+            const res = await fetch('/api/todos/' + todoId);
+            currentTodoData = await res.json();
+            renderDetail(currentTodoData);
+            loadTimeline(todoId);
+            loadHistory(todoId);
+        }
+        function closeDetailModal() {
+            document.getElementById('detail-modal').style.display = 'none';
+            currentTodoId = null;
+            currentTodoData = null;
+        }
+        function renderDetail(todo) {
+            document.getElementById('detail-task-name').textContent = todo.task_name;
+            document.getElementById('detail-executor').textContent = todo.executor_name || '未分配';
+            document.getElementById('detail-create-date').textContent = todo.create_date || '-';
+            document.getElementById('detail-plan-date').textContent = todo.plan_date || '无计划';
+            const delayEl = document.getElementById('detail-delay');
+            if (todo.delay_days > 0) {
+                delayEl.textContent = '延迟 ' + todo.delay_days + ' 天';
+                delayEl.className = 'value delay';
+            } else {
+                delayEl.textContent = '正常';
+                delayEl.className = 'value ontime';
+            }
+            const progress = todo.progress_human || todo.progress_ai || '';
+            const progressEl = document.getElementById('detail-progress');
+            progressEl.textContent = progress;
+            progressEl.setAttribute('data-empty', progress ? 'false' : 'true');
+            document.getElementById('btn-toggle-complete').textContent = todo.status ? '标记未完成' : '标记完成';
+            if (todo.plan_date) document.getElementById('edit-plan-date-input').value = todo.plan_date;
+        }
+
+        async function loadTimeline(todoId) {
+            try {
+                const res = await fetch('/api/todos/' + todoId + '/timeline');
+                const data = await res.json();
+                renderGantt(data);
+            } catch (e) {
+                document.getElementById('gantt-timeline').innerHTML = '<div style="color:var(--n-400);font-size:12px;">加载失败</div>';
+            }
+        }
+        function renderGantt(data) {
+            const container = document.getElementById('gantt-timeline');
+            if (!data.weeks || data.weeks.length === 0) {
+                container.innerHTML = '<div style="color:var(--n-400);font-size:12px;">暂无数据</div>';
+                return;
+            }
+            let html = '';
+            const progressWeeks = data.weeks.filter(w => w.has_progress).map(w => w.week_number);
+            const minProgressWeek = progressWeeks.length > 0 ? Math.min(...progressWeeks) : null;
+            const maxProgressWeek = progressWeeks.length > 0 ? Math.max(...progressWeeks) : null;
+            data.weeks.forEach((week) => {
+                const isCurrent = week.is_current ? 'current' : '';
+                const isPlan = week.is_plan ? 'plan' : '';
+                const hasProgress = week.has_progress;
+                let dotHtml = '';
+                if (hasProgress) {
+                    const tooltip = (week.progress_text || '有进展').substring(0, 50);
+                    dotHtml = '<div class="gantt-dot active" title="' + escapeHtml(tooltip) + '"></div>';
+                } else if (week.week_number >= (minProgressWeek || week.week_number) && week.week_number <= (maxProgressWeek || week.week_number)) {
+                    dotHtml = '<div class="gantt-dot" style="opacity:0.3;box-shadow:none;background:var(--n-300);"></div>';
+                }
+                let planMarker = '';
+                if (week.is_plan) planMarker = '<div class="gantt-plan-marker" style="left:50%;"></div>';
+                html += '<div class="gantt-week ' + isCurrent + ' ' + isPlan + '"><div class="gantt-week-header">' + week.week_label + '</div><div class="gantt-track">' + planMarker + dotHtml + '</div></div>';
+            });
+            container.innerHTML = html;
+        }
+
+        async function loadHistory(todoId) {
+            try {
+                const res = await fetch('/api/todos/' + todoId + '/progress');
+                const data = await res.json();
+                renderHistory(data.progress_list);
+            } catch (e) {
+                document.getElementById('history-list').innerHTML = '<div style="color:var(--n-400);font-size:12px;padding:12px;">暂无历史记录</div>';
+            }
+        }
+        function renderHistory(progressList) {
+            const container = document.getElementById('history-list');
+            if (!progressList || progressList.length === 0) {
+                container.innerHTML = '<div style="color:var(--n-400);font-size:12px;padding:12px;">暂无历史记录</div>';
+                return;
+            }
+            container.innerHTML = progressList.slice(0, 10).map(p => {
+                const typeClass = p.progress_type || 'human';
+                const typeLabel = { human: '人工', ai: 'AI', meeting: '纪要' }[typeClass] || typeClass;
+                const dateStr = p.created_at ? p.created_at.substring(0, 10) : '-';
+                const weekStr = p.week_number ? '第' + p.week_number + '周' : '';
+                return '<div class="history-item ' + typeClass + '"><div class="history-item-header"><span>' + typeLabel + ' ' + weekStr + '</span><span>' + dateStr + '</span></div><div class="history-item-text">' + escapeHtml(p.progress_text || '') + '</div></div>';
+            }).join('');
+        }
+
+        async function submitProgress() {
+            const text = document.getElementById('new-progress-text').value.trim();
+            if (!text) { alert('请输入进展内容'); return; }
+            if (!currentTodoId) return;
+            await fetch('/api/todos/' + currentTodoId + '/progress', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ todo_id: currentTodoId, progress_text: text, progress_type: 'human' })
+            });
+            document.getElementById('new-progress-text').value = '';
+            const res = await fetch('/api/todos/' + currentTodoId);
+            currentTodoData = await res.json();
+            renderDetail(currentTodoData);
+            loadTimeline(currentTodoId);
+            loadHistory(currentTodoId);
+            loadStats();
+            loadTodos();
+        }
+
+        async function toggleTodoComplete() {
+            if (!currentTodoId) return;
+            await fetch('/api/todos/' + currentTodoId + '/toggle', { method: 'POST' });
+            const res = await fetch('/api/todos/' + currentTodoId);
+            currentTodoData = await res.json();
+            renderDetail(currentTodoData);
+            loadStats();
+            loadTodos();
+        }
+
+        function togglePlanDateEdit() {
+            const editor = document.getElementById('plan-date-editor');
+            editor.classList.toggle('show');
+        }
+        async function savePlanDate() {
+            const newDate = document.getElementById('edit-plan-date-input').value;
+            if (!newDate) { alert('请选择计划完成时间'); return; }
+            if (!currentTodoId) return;
+            await fetch('/api/todos/' + currentTodoId + '/plan-date', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ plan_date: newDate })
+            });
+            togglePlanDateEdit();
+            const res = await fetch('/api/todos/' + currentTodoId);
+            currentTodoData = await res.json();
+            renderDetail(currentTodoData);
+            loadTimeline(currentTodoId);
+            loadStats();
+            loadTodos();
+        }
+
+        document.getElementById('create-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeCreateModal();
+        });
+        document.getElementById('detail-modal').addEventListener('click', function(e) {
+            if (e.target === this) closeDetailModal();
+        });
+
+        // URL 参数下钻支持
+        const urlParams = new URLSearchParams(window.location.search);
+        const filterParam = urlParams.get('filter');
+        if (filterParam) {
+            const validFilters = ['all', 'delayed', 'has-progress', 'no-progress'];
+            if (validFilters.includes(filterParam)) {
+                document.getElementById('filter-type').value = filterParam;
+                // 延迟一点再高亮统计行，等 DOM 渲染完
+                setTimeout(() => {
+                    const statMap = {'all': 0, 'delayed': 1, 'has-progress': 2, 'no-progress': 3};
+                    const idx = statMap[filterParam];
+                    if (idx !== undefined) {
+                        document.querySelectorAll('.inline-stats .stat').forEach((s, i) => {
+                            s.classList.toggle('active', i === idx);
+                        });
+                    }
+                }, 0);
+            }
+        }
+
+        loadUsers().then(() => {
+            loadStats();
+            loadTodos();
+            loadHeatmap();
+        });
+    </script>
+</body>
+</html>

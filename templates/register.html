@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - DC运维周报</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .auth-page {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--n-50);
+        }
+        .auth-card {
+            width: 100%;
+            max-width: 380px;
+            padding: 36px;
+            background: var(--n-0);
+            border: 1px solid var(--n-200);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+        }
+        .auth-brand {
+            text-align: center;
+            margin-bottom: 28px;
+        }
+        .auth-brand .brand-icon {
+            font-size: 40px;
+            margin-bottom: 8px;
+        }
+        .auth-brand h1 {
+            font-size: 20px;
+            font-weight: 700;
+            color: var(--n-900);
+            margin: 0;
+        }
+        .auth-brand p {
+            font-size: 13px;
+            color: var(--n-500);
+            margin: 4px 0 0;
+        }
+        .form-group {
+            margin-bottom: 16px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--n-700);
+            margin-bottom: 6px;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--n-300);
+            border-radius: var(--radius);
+            font-size: 14px;
+            background: var(--n-0);
+            transition: border-color 0.15s;
+            box-sizing: border-box;
+        }
+        .form-group input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px var(--primary-soft);
+        }
+        .auth-btn {
+            width: 100%;
+            padding: 11px;
+            background: var(--primary);
+            color: #fff;
+            border: none;
+            border-radius: var(--radius);
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s;
+            margin-top: 4px;
+        }
+        .auth-btn:hover { background: #4338ca; }
+        .auth-btn:disabled { background: var(--n-400); cursor: not-allowed; }
+        .auth-link {
+            text-align: center;
+            margin-top: 16px;
+            font-size: 13px;
+            color: var(--n-500);
+        }
+        .auth-link a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+    <div class="auth-page">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <div class="brand-icon">&#128203;</div>
+                <h1>DC运维周报</h1>
+                <p>账号注册</p>
+            </div>
+
+            <form id="register-form">
+                <div class="form-group">
+                    <label for="ou_id">账号</label>
+                    <input type="text" id="ou_id" placeholder="请输入账号（唯一标识）" required autofocus>
+                </div>
+                <div class="form-group">
+                    <label for="name">姓名</label>
+                    <input type="text" id="name" placeholder="请输入真实姓名" required>
+                </div>
+                <div class="form-group">
+                    <label for="nickname">昵称（选填）</label>
+                    <input type="text" id="nickname" placeholder="请输入昵称">
+                </div>
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" placeholder="至少6位" required minlength="6">
+                </div>
+                <div class="form-group">
+                    <label for="password2">确认密码</label>
+                    <input type="password" id="password2" placeholder="再次输入密码" required minlength="6">
+                </div>
+                <button type="submit" class="auth-btn" id="submit-btn">注册</button>
+            </form>
+
+            <div class="auth-link">
+                已有账号？<a href="/login">立即登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('register-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const btn = document.getElementById('submit-btn');
+            const p1 = document.getElementById('password').value;
+            const p2 = document.getElementById('password2').value;
+            if (p1 !== p2) { alert('两次密码不一致'); return; }
+
+            btn.disabled = true;
+            btn.textContent = '注册中...';
+
+            try {
+                const res = await fetch('/api/auth/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ou_id: document.getElementById('ou_id').value.trim(),
+                        name: document.getElementById('name').value.trim(),
+                        nickname: document.getElementById('nickname').value.trim() || null,
+                        password: p1
+                    })
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    alert('注册成功');
+                    window.location.href = '/';
+                } else {
+                    alert(data.detail || '注册失败');
+                    btn.disabled = false;
+                    btn.textContent = '注册';
+                }
+            } catch (err) {
+                alert('网络错误');
+                btn.disabled = false;
+                btn.textContent = '注册';
+            }
+        });
+    </script>
+</body>
+</html>

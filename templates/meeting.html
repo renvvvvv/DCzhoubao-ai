@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>会议纪要 - DC运维周报</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="app-layout">
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">&#128203;</div>
+                <span>DC运维周报</span>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="/guide">
+                    <span class="nav-icon">&#127968;</span>
+                    <span>首页</span>
+                </a>
+                <a href="/">
+                    <span class="nav-icon">&#128200;</span>
+                    <span>仪表盘</span>
+                </a>
+                <a href="/todos">
+                    <span class="nav-icon">&#128221;</span>
+                    <span>待办管理</span>
+                </a>
+                <a href="/weekly-report">
+                    <span class="nav-icon">&#128203;</span>
+                    <span>周报填写</span>
+                </a>
+                <a href="/meeting" class="active">
+                    <span class="nav-icon">&#129302;</span>
+                    <span>会议纪要</span>
+                </a>
+                <a href="/meeting-room">
+                    <span class="nav-icon">&#127970;</span>
+                    <span>会议室</span>
+                </a>
+                <a href="/profile">
+                    <span class="nav-icon">&#128100;</span>
+                    <span>个人中心</span>
+                </a>
+            </nav>
+            {% if user %}
+            <div class="sidebar-user">
+                <div class="user-avatar">{{ (user.name or user.ou_id)[0] }}</div>
+                <div class="user-info">
+                    <div class="user-name">{{ user.name or user.ou_id }}</div>
+                    <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
+                </div>
+                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+            </div>
+            {% endif %}
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <h1>会议纪要</h1>
+                <div class="subtitle">AI 智能解析会议纪要，自动更新待办任务</div>
+            </div>
+
+            <!-- AI配置 -->
+            <div class="card">
+                <h2>AI 模型配置</h2>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>当前模型</label>
+                        <select id="ai-model" class="form-control" onchange="saveModelConfig()">
+                            <option value="MiniMax-M2.7">MiniMax-M2.7</option>
+                            <option value="MiniMax-M2.5">MiniMax-M2.5</option>
+                            <option value="MiniMax-Text-01">MiniMax-Text-01</option>
+                            <option value="abab6.5s-chat">abab6.5s-chat</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>API 配置状态</label>
+                        <div id="ai-config-status" style="padding:8px 12px; background:var(--n-50); border-radius:var(--radius); font-size:13px; border:1px solid var(--n-200);">
+                            检测中...
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI 解析 -->
+            <div class="card">
+                <h2>AI 解析会议纪要</h2>
+                <div class="form-group">
+                    <label>会议日期</label>
+                    <input type="date" id="meeting-date" class="form-control">
+                </div>
+                <div class="form-group">
+                    <label>会议纪要全文</label>
+                    <textarea id="meeting-content" class="form-control" rows="8" placeholder="请将会议纪要全文粘贴到这里..."></textarea>
+                </div>
+                <div style="display:flex; gap:10px;">
+                    <button class="btn btn-primary" onclick="parseMeeting(false)">预览解析结果</button>
+                    <button class="btn btn-success" onclick="parseMeeting(true)">直接应用更新</button>
+                </div>
+                <div id="parse-result"></div>
+            </div>
+
+            <!-- 纪要记录 -->
+            <div class="card">
+                <h2>会议纪要记录</h2>
+                <div id="meetings-list">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 归档 -->
+            <div class="card" style="background:var(--n-50); border-style:dashed;">
+                <h2>归档操作</h2>
+                <div style="display:flex; gap:10px; align-items:end;">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>归档周数</label>
+                        <input type="number" id="archive-week" class="form-control" placeholder="如: 15" style="width:120px;">
+                    </div>
+                    <button class="btn btn-primary" onclick="autoArchive()">执行归档</button>
+                </div>
+                <p style="margin-top:10px; color:var(--n-500); font-size:12px;">
+                    归档会将该周所有待办的 progress_human + progress_ai 合并到执行日志，并清空人工进度字段。
+                </p>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        document.getElementById('meeting-date').valueAsDate = new Date();
+
+        async function loadAIConfig() {
+            try {
+                const res = await fetch('/api/ai/config');
+                const config = await res.json();
+                document.getElementById('ai-model').value = config.model || 'MiniMax-M2.7';
+                const statusDiv = document.getElementById('ai-config-status');
+                if (config.configured) {
+                    statusDiv.innerHTML = '<span style="color:var(--success); font-weight:600;">已配置</span> <span style="color:var(--n-400); font-size:12px;">' + (config.api_url || '') + '</span>';
+                } else {
+                    statusDiv.innerHTML = '<span style="color:var(--danger); font-weight:600;">未配置 API Key</span>';
+                }
+            } catch (e) {
+                document.getElementById('ai-config-status').innerHTML = '<span style="color:var(--danger);">检测失败</span>';
+            }
+        }
+
+        async function saveModelConfig() {
+            const model = document.getElementById('ai-model').value;
+            alert('模型已选择: ' + model + '\n请修改 docker-compose.yml 中的 AI_MODEL 环境变量后重启容器。');
+        }
+
+        async function parseMeeting(autoApply) {
+            const content = document.getElementById('meeting-content').value.trim();
+            if (!content) { alert('请输入会议纪要内容'); return; }
+            const resultDiv = document.getElementById('parse-result');
+            resultDiv.innerHTML = '<div class="loading">AI 解析中...</div>';
+
+            try {
+                const res = await fetch('/api/ai/parse-meeting', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ meeting_content: content, auto_apply: autoApply })
+                });
+                const result = await res.json();
+                
+                if (result.success) {
+                    let html = '<div class="ai-result">';
+                    html += '<h3>' + result.message + '</h3>';
+                    if (result.parsed_result && result.parsed_result.updates && result.parsed_result.updates.length > 0) {
+                        html += '<h4>待办更新 (' + result.parsed_result.updates.length + '条)</h4>';
+                        result.parsed_result.updates.forEach(u => {
+                            html += '<div class="ai-result-item"><strong>待办ID: ' + u.todo_id + '</strong><br>进展: ' + (u.progress_ai || '无') + '<br>状态: ' + (u.status ? '已完成' : '进行中') + '</div>';
+                        });
+                    }
+                    if (result.parsed_result && result.parsed_result.new_todos && result.parsed_result.new_todos.length > 0) {
+                        html += '<h4>新建待办 (' + result.parsed_result.new_todos.length + '条)</h4>';
+                        result.parsed_result.new_todos.forEach(t => {
+                            html += '<div class="ai-result-item"><strong>' + t.task_name + '</strong><br>负责人: ' + (t.executor_name || '未分配') + '</div>';
+                        });
+                    }
+                    if (!result.parsed_result || (result.parsed_result.updates.length === 0 && result.parsed_result.new_todos.length === 0)) {
+                        html += '<p style="color:var(--n-500);">AI 未识别到需要更新的内容</p>';
+                    }
+                    html += '</div>';
+                    resultDiv.innerHTML = html;
+                } else {
+                    resultDiv.innerHTML = '<div class="ai-result"><h3>解析失败: ' + result.message + '</h3></div>';
+                }
+            } catch (e) {
+                resultDiv.innerHTML = '<div class="ai-result"><h3>解析失败: ' + e.message + '</h3></div>';
+            }
+        }
+
+        async function loadMeetings() {
+            const container = document.getElementById('meetings-list');
+            try {
+                const res = await fetch('/api/meetings');
+                const meetings = await res.json();
+                if (meetings.length === 0) {
+                    container.innerHTML = '<div class="empty">暂无会议纪要</div>';
+                    return;
+                }
+                container.innerHTML = meetings.map(m => `
+                    <div class="simple-list-item">
+                        <div class="simple-list-header">
+                            <span class="simple-list-title">第${m.week_number || '?'}周 · ${m.meeting_date}</span>
+                            <button class="btn btn-sm btn-danger" onclick="deleteMeeting(${m.id})">删除</button>
+                        </div>
+                        <div class="simple-list-preview">${m.raw_content ? m.raw_content.substring(0, 200) + '...' : '无内容'}</div>
+                    </div>
+                `).join('');
+            } catch (e) {
+                container.innerHTML = '<div class="empty">加载失败</div>';
+            }
+        }
+
+        async function deleteMeeting(id) {
+            if (!confirm('确定删除？')) return;
+            await fetch(`/api/meetings/${id}`, { method: 'DELETE' });
+            loadMeetings();
+        }
+
+        async function autoArchive() {
+            const week = document.getElementById('archive-week').value;
+            if (!week) { alert('请输入归档周数'); return; }
+            if (!confirm('确定归档第' + week + '周的待办记录？')) return;
+            try {
+                const res = await fetch(`/api/ai/auto-archive?week_number=${week}`, { method: 'POST' });
+                const result = await res.json();
+                alert(result.message);
+            } catch (e) {
+                alert('归档失败: ' + e.message);
+            }
+        }
+
+        loadAIConfig();
+        loadMeetings();
+    </script>
+</body>
+</html>

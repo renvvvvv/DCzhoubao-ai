@@ -1,0 +1,25 @@
+# ============================================
+# DC运维周例会管理系统 - 开发环境 Docker Compose
+# 生产环境请使用 docker-compose.prod.yml
+# ============================================
+
+services:
+  dc-weekly-todo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dc-weekly-todo
+    ports:
+      - "8080:8000"
+    volumes:
+      # 数据持久化：SQLite数据库（含WAL文件）和上传的会议纪要文件
+      - ./data:/app/data
+      # 开发时模板和静态文件实时同步
+      - ./templates:/app/templates
+      - ./static:/app/static
+    env_file:
+      - .env
+    environment:
+      - PORT=8000
+      - HOST=0.0.0.0
+    restart: unless-stopped
