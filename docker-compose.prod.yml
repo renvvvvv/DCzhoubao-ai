@@ -25,6 +25,8 @@ services:
     environment:
       # 强制使用 /app/data 作为数据目录
       - DATA_DIR=/app/data
+      # 子路径部署（用于反向代理子目录）
+      - ROOT_PATH=/dc-weekly
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]

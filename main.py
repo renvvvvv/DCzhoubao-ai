@@ -6,16 +6,21 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pathlib import Path
+import os
 
 from database import init_database, migrate_add_columns
 from routers import todos, weekly_reports, meetings, ai, users, auth
 from routers.auth import get_current_user_optional
 
+# 子路径配置（用于反向代理子目录部署）
+ROOT_PATH = os.environ.get("ROOT_PATH", "")
+
 # 创建应用
 app = FastAPI(
     title="DC运维周例会管理系统",
     description="基于SQLite的待办/周报管理系统，支持AI自动解析会议纪要",
-    version="1.0.0"
+    version="1.0.0",
+    root_path=ROOT_PATH
 )
 
 # 静态文件和模板
@@ -44,7 +49,7 @@ def startup_event():
 def guide_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """首页 - 系统使用流程介绍"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "guide.html", {"user": current_user})
 
 
@@ -53,7 +58,7 @@ def guide_page(request: Request, current_user: dict = Depends(get_current_user_o
 def login_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """登录页面"""
     if current_user:
-        return RedirectResponse(url="/", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/", status_code=302)
     return templates.TemplateResponse(request, "login.html")
 
 
@@ -61,7 +66,7 @@ def login_page(request: Request, current_user: dict = Depends(get_current_user_o
 def register_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """注册页面"""
     if current_user:
-        return RedirectResponse(url="/", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/", status_code=302)
     return templates.TemplateResponse(request, "register.html")
 
 
@@ -70,7 +75,7 @@ def register_page(request: Request, current_user: dict = Depends(get_current_use
 def index(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """首页 - 仪表盘"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "index.html", {"user": current_user})
 
 
@@ -78,7 +83,7 @@ def index(request: Request, current_user: dict = Depends(get_current_user_option
 def todos_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """待办管理页面"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "todos.html", {"user": current_user})
 
 
@@ -86,7 +91,7 @@ def todos_page(request: Request, current_user: dict = Depends(get_current_user_o
 def weekly_report_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """周报填写页面"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "weekly_report.html", {"user": current_user})
 
 
@@ -94,7 +99,7 @@ def weekly_report_page(request: Request, current_user: dict = Depends(get_curren
 def meeting_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """会议纪要页面"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "meeting.html", {"user": current_user})
 
 
@@ -102,7 +107,7 @@ def meeting_page(request: Request, current_user: dict = Depends(get_current_user
 def meeting_room_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """会议室页面（周会全流程）"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "meeting_room.html", {"user": current_user})
 
 
@@ -110,7 +115,7 @@ def meeting_room_page(request: Request, current_user: dict = Depends(get_current
 def profile_page(request: Request, current_user: dict = Depends(get_current_user_optional)):
     """个人中心页面"""
     if not current_user:
-        return RedirectResponse(url="/login", status_code=302)
+        return RedirectResponse(url=f"{ROOT_PATH}/login", status_code=302)
     return templates.TemplateResponse(request, "profile.html", {"user": current_user})
 
 

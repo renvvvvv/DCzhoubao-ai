@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>个人中心 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
     <style>
         /* ===== 个人信息 ===== */
         .profile-header { display: flex; align-items: center; gap: 20px; margin-bottom: 24px; }
@@ -35,8 +35,8 @@
         .todo-table th { text-align: left; padding: 10px 12px; color: var(--n-500); font-weight: 600; border-bottom: 1px solid var(--n-200); background: var(--n-50); }
         .todo-table td { padding: 12px; border-bottom: 1px solid var(--n-100); vertical-align: middle; }
         .todo-table tr:hover td { background: var(--n-50); }
-        .todo-table .task-name { font-weight: 500; color: var(--n-800); }
-        .todo-table .task-name .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
+        .todo-table .task-name { font-weight: 500; color: #2f353f; display: inline; width: auto; overflow: visible; white-space: normal; }
+        .todo-table .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
         .todo-table .dot.red { background: var(--danger); }
         .todo-table .dot.yellow { background: var(--warning); }
         .todo-table .dot.blue { background: var(--primary); }
@@ -109,38 +109,38 @@
     </style>
 </head>
 <body>
-    <div class="app-layout">
+        <div class="app-layout">
         <aside class="sidebar">
             <div class="sidebar-brand">
                 <div class="brand-icon">&#128203;</div>
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide">
+                <a href="/dc-weekly/guide">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/">
+                <a href="/dc-weekly/">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos">
+                <a href="/dc-weekly/todos">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report">
+                <a href="/dc-weekly/weekly-report">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting">
+                <a href="/dc-weekly/meeting">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile" class="active">
+                <a href="/dc-weekly/profile" class="active">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -152,7 +152,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -360,17 +360,17 @@
 
         async function loadUser() {
             try {
-                const res = await fetch('/api/auth/me');
+                const res = await fetch('/dc-weekly/api/auth/me');
                 currentUser = await res.json();
                 document.getElementById('profile-avatar').textContent = (currentUser.name || currentUser.ou_id)[0];
                 document.getElementById('profile-name').textContent = currentUser.name || currentUser.ou_id;
                 document.getElementById('profile-meta').textContent = currentUser.ou_id + ' · ' + (currentUser.role === 'admin' ? '管理员' : '成员');
-            } catch (e) { location.href = '/login'; }
+            } catch (e) { location.href = '/dc-weekly/login'; }
         }
 
         async function loadUsers() {
             try {
-                const res = await fetch('/api/users');
+                const res = await fetch('/dc-weekly/api/users');
                 allUsers = await res.json();
                 const sel = document.getElementById('edit-executor');
                 sel.innerHTML = allUsers.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
@@ -380,9 +380,9 @@
         async function loadStats() {
             try {
                 const [todoRes, reportRes, pendingRes] = await Promise.all([
-                    fetch('/api/todos/by-executor/' + currentUser.id),
-                    fetch('/api/weekly-reports?user_id=' + currentUser.id),
-                    fetch('/api/todos/pending-confirmation')
+                    fetch('/dc-weekly/api/todos/by-executor/' + currentUser.id),
+                    fetch('/dc-weekly/api/weekly-reports?user_id=' + currentUser.id),
+                    fetch('/dc-weekly/api/todos/pending-confirmation')
                 ]);
                 const todoData = await todoRes.json();
                 const reports = await reportRes.json();
@@ -413,7 +413,7 @@
         async function loadAllTodos() {
             const el = document.getElementById('all-todos-list');
             try {
-                const res = await fetch('/api/todos?executor_id=' + currentUser.id + '&status=0');
+                const res = await fetch('/dc-weekly/api/todos?executor_id=' + currentUser.id + '&status=0');
                 allTodos = await res.json();
                 if (allTodos.length === 0) {
                     el.innerHTML = '<div class="empty-state">暂无需办</div>';
@@ -436,8 +436,12 @@
                 else if (isDelayed) { dotClass = 'red'; statusText = '逾期' + (t.delay_days || 0) + '天'; badgeClass = 'delayed'; }
                 else if (hasProgress) { dotClass = 'yellow'; statusText = '有进展'; badgeClass = 'progress'; }
 
+                const displayName = t.task_name && String(t.task_name).trim() 
+                    ? escapeHtml(String(t.task_name)) 
+                    : '<span style="color:var(--n-400)">(未命名任务)</span>';
+
                 html += `<tr>
-                    <td><span class="dot ${dotClass}"></span><span class="task-name">${escapeHtml(t.task_name)}</span></td>
+                    <td><span class="dot ${dotClass}"></span><span class="task-name">${displayName}</span></td>
                     <td>${t.plan_date || '-'}</td>
                     <td><span class="badge-status ${badgeClass}">${statusText}</span></td>
                     <td>${t.source === 'meeting' ? '<span class="badge-ai">AI</span>' : '手动'}</td>`;
@@ -459,7 +463,7 @@
         async function loadPending() {
             const el = document.getElementById('pending-list');
             try {
-                const res = await fetch('/api/todos/pending-confirmation');
+                const res = await fetch('/dc-weekly/api/todos/pending-confirmation');
                 pendingTodos = await res.json();
                 document.getElementById('stat-pending').textContent = pendingTodos.length;
                 document.getElementById('btn-confirm-all').style.display = pendingTodos.length > 0 ? 'inline-block' : 'none';
@@ -486,7 +490,7 @@
         async function confirmTodo(id) {
             if (!confirm('确认接受此待办？')) return;
             try {
-                const res = await fetch('/api/todos/' + id + '/confirm', { method: 'POST' });
+                const res = await fetch('/dc-weekly/api/todos/' + id + '/confirm', { method: 'POST' });
                 const data = await res.json();
                 alert(data.message);
                 loadAllData();
@@ -496,7 +500,7 @@
         async function confirmAll() {
             if (!confirm('确认全部接受？')) return;
             for (const t of pendingTodos) {
-                await fetch('/api/todos/' + t.id + '/confirm', { method: 'POST' });
+                await fetch('/dc-weekly/api/todos/' + t.id + '/confirm', { method: 'POST' });
             }
             alert('已全部确认');
             loadAllData();
@@ -506,7 +510,7 @@
         async function loadDoneTodos() {
             const el = document.getElementById('done-list');
             try {
-                const res = await fetch('/api/todos?executor_id=' + currentUser.id + '&status=1');
+                const res = await fetch('/dc-weekly/api/todos?executor_id=' + currentUser.id + '&status=1');
                 doneTodos = await res.json();
                 if (doneTodos.length === 0) {
                     el.innerHTML = '<div class="empty-state">暂无已完成待办</div>';
@@ -528,7 +532,7 @@
         async function loadReports() {
             const el = document.getElementById('reports-list');
             try {
-                const res = await fetch('/api/weekly-reports?user_id=' + currentUser.id);
+                const res = await fetch('/dc-weekly/api/weekly-reports?user_id=' + currentUser.id);
                 myReports = await res.json();
                 if (myReports.length === 0) {
                     el.innerHTML = '<div class="empty-state">暂无周报记录</div>';
@@ -556,8 +560,8 @@
             activeTodoId = id;
             try {
                 const [todoRes, progressRes] = await Promise.all([
-                    fetch('/api/todos/' + id),
-                    fetch('/api/todos/' + id + '/progress')
+                    fetch('/dc-weekly/api/todos/' + id),
+                    fetch('/dc-weekly/api/todos/' + id + '/progress')
                 ]);
                 const todo = await todoRes.json();
                 const progressData = await progressRes.json();
@@ -601,7 +605,7 @@
             const text = document.getElementById('progress-input').value.trim();
             if (!text) { alert('请输入进展内容'); return; }
             try {
-                await fetch('/api/todos/' + activeTodoId + '/progress', {
+                await fetch('/dc-weekly/api/todos/' + activeTodoId + '/progress', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ todo_id: activeTodoId, progress_text: text, progress_type: 'human' })
@@ -628,7 +632,7 @@
             const executor = document.getElementById('edit-executor').value;
             if (!name) { alert('任务名称不能为空'); return; }
             try {
-                await fetch('/api/todos/' + activeTodoId, {
+                await fetch('/dc-weekly/api/todos/' + activeTodoId, {
                     method: 'PUT',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ task_name: name, plan_date: date, executor_id: parseInt(executor) })
@@ -642,7 +646,7 @@
         async function toggleTodo(id) {
             if (!confirm('确定标记为已完成？')) return;
             try {
-                await fetch('/api/todos/' + id + '/toggle', { method: 'POST' });
+                await fetch('/dc-weekly/api/todos/' + id + '/toggle', { method: 'POST' });
                 loadAllData();
             } catch (e) { alert('操作失败'); }
         }
@@ -651,7 +655,7 @@
         async function deleteTodo(id) {
             if (!confirm('确定删除此待办？')) return;
             try {
-                await fetch('/api/todos/' + id, { method: 'DELETE' });
+                await fetch('/dc-weekly/api/todos/' + id, { method: 'DELETE' });
                 loadAllData();
             } catch (e) { alert('删除失败'); }
         }
@@ -659,7 +663,7 @@
         // ===== 弹窗：周报详情 =====
         async function openReportDetail(id) {
             try {
-                const res = await fetch('/api/weekly-reports/' + id);
+                const res = await fetch('/dc-weekly/api/weekly-reports/' + id);
                 const r = await res.json();
                 const grade = r.ai_score ? (r.ai_score >= 90 ? 'A' : r.ai_score >= 80 ? 'B' : r.ai_score >= 70 ? 'C' : 'D') : '-';
                 let dimensions = {};
@@ -707,7 +711,7 @@
             const content = document.getElementById('create-report-content').value.trim();
             if (!year || !week || !content) { alert('请填写完整信息'); return; }
             try {
-                const res = await fetch('/api/weekly-reports', {
+                const res = await fetch('/dc-weekly/api/weekly-reports', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ user_id: currentUser.id, year: year, week_number: week, content: content })

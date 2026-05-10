@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>会议纪要 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
 </head>
 <body>
     <div class="app-layout">
@@ -14,31 +14,31 @@
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide">
+                <a href="/dc-weekly/guide">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/">
+                <a href="/dc-weekly/">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos">
+                <a href="/dc-weekly/todos">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report">
+                <a href="/dc-weekly/weekly-report">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting" class="active">
+                <a href="/dc-weekly/meeting" class="active">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile">
+                <a href="/dc-weekly/profile">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -50,7 +50,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -131,7 +131,7 @@
 
         async function loadAIConfig() {
             try {
-                const res = await fetch('/api/ai/config');
+                const res = await fetch('/dc-weekly/api/ai/config');
                 const config = await res.json();
                 document.getElementById('ai-model').value = config.model || 'MiniMax-M2.7';
                 const statusDiv = document.getElementById('ai-config-status');
@@ -157,7 +157,7 @@
             resultDiv.innerHTML = '<div class="loading">AI 解析中...</div>';
 
             try {
-                const res = await fetch('/api/ai/parse-meeting', {
+                const res = await fetch('/dc-weekly/api/ai/parse-meeting', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ meeting_content: content, auto_apply: autoApply })
@@ -195,7 +195,7 @@
         async function loadMeetings() {
             const container = document.getElementById('meetings-list');
             try {
-                const res = await fetch('/api/meetings');
+                const res = await fetch('/dc-weekly/api/meetings');
                 const meetings = await res.json();
                 if (meetings.length === 0) {
                     container.innerHTML = '<div class="empty">暂无会议纪要</div>';
@@ -217,7 +217,7 @@
 
         async function deleteMeeting(id) {
             if (!confirm('确定删除？')) return;
-            await fetch(`/api/meetings/${id}`, { method: 'DELETE' });
+            await fetch(`/dc-weekly/api/meetings/${id}`, { method: 'DELETE' });
             loadMeetings();
         }
 
@@ -226,7 +226,7 @@
             if (!week) { alert('请输入归档周数'); return; }
             if (!confirm('确定归档第' + week + '周的待办记录？')) return;
             try {
-                const res = await fetch(`/api/ai/auto-archive?week_number=${week}`, { method: 'POST' });
+                const res = await fetch(`/dc-weekly/api/ai/auto-archive?week_number=${week}`, { method: 'POST' });
                 const result = await res.json();
                 alert(result.message);
             } catch (e) {

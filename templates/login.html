@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>登录 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
     <style>
         .auth-page {
             min-height: 100vh;
@@ -127,7 +127,7 @@
             </form>
 
             <div class="auth-link">
-                还没有账号？<a href="/register">立即注册</a>
+                还没有账号？<a href="/dc-weekly/register">立即注册</a>
             </div>
         </div>
     </div>
@@ -141,9 +141,9 @@
 
             const formData = new FormData(this);
             try {
-                const res = await fetch('/api/auth/login', { method: 'POST', body: formData });
+                const res = await fetch('/dc-weekly/api/auth/login', { method: 'POST', body: formData });
                 if (res.ok) {
-                    window.location.href = '/';
+                    window.location.href = '/dc-weekly/';
                 } else {
                     const data = await res.json();
                     alert(data.detail || '登录失败');

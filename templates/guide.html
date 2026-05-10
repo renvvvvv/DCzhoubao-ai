@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>首页 - DC运维周报使用流程</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
     <style>
         /* ===== 首页介绍页专用样式 ===== */
         .guide-hero {
@@ -244,31 +244,31 @@
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide" class="active">
+                <a href="/dc-weekly/guide" class="active">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/">
+                <a href="/dc-weekly/">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos">
+                <a href="/dc-weekly/todos">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report">
+                <a href="/dc-weekly/weekly-report">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting">
+                <a href="/dc-weekly/meeting">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile">
+                <a href="/dc-weekly/profile">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -280,7 +280,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -349,8 +349,8 @@
                                 系统会自动对比上周周报，由 AI 给出进展点评与评分（A/B/C/D 四级）。
                             </p>
                             <div class="tl-actions">
-                                <a href="/weekly-report" class="primary">去填写周报 &#8594;</a>
-                                <a href="/">查看提交情况</a>
+                                <a href="/dc-weekly/weekly-report" class="primary">去填写周报 &#8594;</a>
+                                <a href="/dc-weekly/">查看提交情况</a>
                             </div>
                         </div>
                     </div>
@@ -368,7 +368,7 @@
                                 和 <strong>上周新增待办</strong>（需补充当前进展）。确保会议中讨论的信息是最新的。
                             </p>
                             <div class="tl-actions">
-                                <a href="/todos" class="primary">去更新待办 &#8594;</a>
+                                <a href="/dc-weekly/todos" class="primary">去更新待办 &#8594;</a>
                             </div>
                         </div>
                     </div>
@@ -393,7 +393,7 @@
                                 支持快速标记完成或添加一句话进展。
                             </p>
                             <div class="tl-actions">
-                                <a href="/meeting-room" class="primary">进入会议室 &#8594;</a>
+                                <a href="/dc-weekly/meeting-room" class="primary">进入会议室 &#8594;</a>
                             </div>
                         </div>
                     </div>
@@ -413,7 +413,7 @@
                                 点击"下一位"自动切换汇报人。
                             </p>
                             <div class="tl-actions">
-                                <a href="/meeting-room" class="primary">进入会议室 &#8594;</a>
+                                <a href="/dc-weekly/meeting-room" class="primary">进入会议室 &#8594;</a>
                             </div>
                         </div>
                     </div>
@@ -432,8 +432,8 @@
                                 支持编辑修正后，一键批量创建待办。
                             </p>
                             <div class="tl-actions">
-                                <a href="/meeting-room" class="primary">进入会议室 &#8594;</a>
-                                <a href="/meeting">AI 纪要解析</a>
+                                <a href="/dc-weekly/meeting-room" class="primary">进入会议室 &#8594;</a>
+                                <a href="/dc-weekly/meeting">AI 纪要解析</a>
                             </div>
                         </div>
                     </div>
@@ -458,7 +458,7 @@
                                 确保 AI 分析的任务精准落地，形成完整闭环。
                             </p>
                             <div class="tl-actions">
-                                <a href="/profile" class="primary">去个人中心确认 &#8594;</a>
+                                <a href="/dc-weekly/profile" class="primary">去个人中心确认 &#8594;</a>
                             </div>
                         </div>
                     </div>
@@ -503,22 +503,22 @@
             <div class="card" style="padding: 28px; margin-top: 20px;">
                 <h2 style="margin: 0 0 20px; font-size: 18px;">&#128640; 快速入口</h2>
                 <div class="quick-entry">
-                    <a href="/weekly-report" class="qe-card">
+                    <a href="/dc-weekly/weekly-report" class="qe-card">
                         <div class="qe-icon">&#128221;</div>
                         <div class="qe-title">填写周报</div>
                         <div class="qe-desc">提交本周工作汇报</div>
                     </a>
-                    <a href="/meeting-room" class="qe-card">
+                    <a href="/dc-weekly/meeting-room" class="qe-card">
                         <div class="qe-icon">&#127970;</div>
                         <div class="qe-title">进入会议室</div>
                         <div class="qe-desc">开始周会全流程</div>
                     </a>
-                    <a href="/todos" class="qe-card">
+                    <a href="/dc-weekly/todos" class="qe-card">
                         <div class="qe-icon">&#128203;</div>
                         <div class="qe-title">待办管理</div>
                         <div class="qe-desc">更新任务进展</div>
                     </a>
-                    <a href="/profile" class="qe-card">
+                    <a href="/dc-weekly/profile" class="qe-card">
                         <div class="qe-icon">&#128100;</div>
                         <div class="qe-title">个人中心</div>
                         <div class="qe-desc">确认AI待办</div>

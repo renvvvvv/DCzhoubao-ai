@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>周报填写 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
 </head>
 <body>
     <div class="app-layout">
@@ -14,31 +14,31 @@
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide">
+                <a href="/dc-weekly/guide">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/">
+                <a href="/dc-weekly/">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos">
+                <a href="/dc-weekly/todos">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report" class="active">
+                <a href="/dc-weekly/weekly-report" class="active">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting">
+                <a href="/dc-weekly/meeting">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile">
+                <a href="/dc-weekly/profile">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -50,7 +50,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -107,7 +107,7 @@
         let users = [];
 
         async function loadUsers() {
-            const res = await fetch('/api/users');
+            const res = await fetch('/dc-weekly/api/users');
             users = await res.json();
             const selects = ['report-user', 'filter-user'];
             selects.forEach(id => {
@@ -171,7 +171,7 @@
                 week_number: parseInt(document.getElementById('report-week').value),
                 content: document.getElementById('report-content').value
             };
-            const res = await fetch('/api/weekly-reports', {
+            const res = await fetch('/dc-weekly/api/weekly-reports', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(data)
@@ -187,7 +187,7 @@
 
         async function deleteReport(id) {
             if (!confirm('确定删除此周报？')) return;
-            await fetch(`/api/weekly-reports/${id}`, { method: 'DELETE' });
+            await fetch(`/dc-weekly/api/weekly-reports/${id}`, { method: 'DELETE' });
             loadReports();
         }
 

@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>仪表盘 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
     <style>
         /* ===== Tab 导航 ===== */
         .dash-tabs {
@@ -532,31 +532,31 @@
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide">
+                <a href="/dc-weekly/guide">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/" class="active">
+                <a href="/dc-weekly/" class="active">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos">
+                <a href="/dc-weekly/todos">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report">
+                <a href="/dc-weekly/weekly-report">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting">
+                <a href="/dc-weekly/meeting">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile">
+                <a href="/dc-weekly/profile">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -568,7 +568,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -873,7 +873,7 @@
 
         // ========== 作战室 ==========
         async function loadWarroom() {
-            const res = await fetch('/api/todos/dashboard/overview');
+            const res = await fetch('/dc-weekly/api/todos/dashboard/overview');
             const d = await res.json();
             dashboardData.overview = d;
             renderOverview(d);
@@ -889,12 +889,12 @@
             document.getElementById('ov-warroom').innerHTML = `
                 <span class="ov-week">第${d.current_week}周</span>
                 <span class="ov-sep">|</span>
-                <a class="ov-item" href="/todos"><span class="ov-num">${d.unfinished}</span><span class="ov-label">未完成</span></a>
-                <a class="ov-item ov-danger" href="/todos?filter=delayed"><span class="ov-num">${d.delayed}</span><span class="ov-label">已延迟</span></a>
-                <a class="ov-item ov-warning" href="/todos"><span class="ov-num">${d.due_this_week}</span><span class="ov-label">本周到期</span></a>
-                <a class="ov-item ov-primary" href="/todos"><span class="ov-num">${d.new_this_week}</span><span class="ov-label">本周新增</span></a>
+                <a class="ov-item" href="/dc-weekly/todos"><span class="ov-num">${d.unfinished}</span><span class="ov-label">未完成</span></a>
+                <a class="ov-item ov-danger" href="/dc-weekly/todos?filter=delayed"><span class="ov-num">${d.delayed}</span><span class="ov-label">已延迟</span></a>
+                <a class="ov-item ov-warning" href="/dc-weekly/todos"><span class="ov-num">${d.due_this_week}</span><span class="ov-label">本周到期</span></a>
+                <a class="ov-item ov-primary" href="/dc-weekly/todos"><span class="ov-num">${d.new_this_week}</span><span class="ov-label">本周新增</span></a>
                 <span class="ov-sep">|</span>
-                <a class="ov-item ${d.report_submitted < d.report_total ? 'ov-danger' : 'ov-success'}" href="/weekly-report">
+                <a class="ov-item ${d.report_submitted < d.report_total ? 'ov-danger' : 'ov-success'}" href="/dc-weekly/weekly-report">
                     <span class="ov-num">${d.report_submitted}/${d.report_total}</span><span class="ov-label">周报提交</span>
                 </a>
             `;
@@ -909,7 +909,7 @@
                     <div>${item.executor_name || '未分配'}</div>
                     <div class="col-num" style="color:var(--danger);font-weight:600;">${item.delay_days}天</div>
                     <div class="col-date">${item.plan_date || ''}</div>
-                    <div class="col-action"><a href="/todos" class="btn btn-sm btn-ghost">详情</a></div>
+                    <div class="col-action"><a href="/dc-weekly/todos" class="btn btn-sm btn-ghost">详情</a></div>
                 </div>
             `).join('');
         }
@@ -923,7 +923,7 @@
                     <div>${item.executor_name || '未分配'}</div>
                     <div class="col-num">${item.days_left}天</div>
                     <div class="col-date">${item.plan_date}</div>
-                    <div class="col-action"><a href="/todos" class="btn btn-sm btn-ghost">详情</a></div>
+                    <div class="col-action"><a href="/dc-weekly/todos" class="btn btn-sm btn-ghost">详情</a></div>
                 </div>
             `).join('');
         }
@@ -981,7 +981,7 @@
 
         async function loadHeatmap() {
             try {
-                const res = await fetch('/api/todos/heatmap');
+                const res = await fetch('/dc-weekly/api/todos/heatmap');
                 const data = await res.json();
                 const container = document.getElementById('warroom-heatmap');
                 if (!data.weeks || data.weeks.length === 0) { container.innerHTML = '<span style="font-size:12px;color:var(--n-400);">暂无数据</span>'; return; }
@@ -1002,7 +1002,7 @@
 
         // ========== 健康度 ==========
         async function loadHealth() {
-            const res = await fetch('/api/todos/dashboard/health');
+            const res = await fetch('/dc-weekly/api/todos/dashboard/health');
             const d = await res.json();
             dashboardData.health = d;
             renderHealth(d);
@@ -1110,7 +1110,7 @@
 
         // ========== 生命周期 ==========
         async function loadLifecycle() {
-            const res = await fetch('/api/todos/dashboard/lifecycle');
+            const res = await fetch('/dc-weekly/api/todos/dashboard/lifecycle');
             const d = await res.json();
             dashboardData.lifecycle = d;
             renderLifecycle(d);

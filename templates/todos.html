@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>待办管理 - DC运维周报</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/dc-weekly/static/css/style.css">
 </head>
 <body>
     <div class="app-layout">
@@ -14,31 +14,31 @@
                 <span>DC运维周报</span>
             </div>
             <nav class="sidebar-nav">
-                <a href="/guide">
+                <a href="/dc-weekly/guide">
                     <span class="nav-icon">&#127968;</span>
                     <span>首页</span>
                 </a>
-                <a href="/">
+                <a href="/dc-weekly/">
                     <span class="nav-icon">&#128200;</span>
                     <span>仪表盘</span>
                 </a>
-                <a href="/todos" class="active">
+                <a href="/dc-weekly/todos" class="active">
                     <span class="nav-icon">&#128221;</span>
                     <span>待办管理</span>
                 </a>
-                <a href="/weekly-report">
+                <a href="/dc-weekly/weekly-report">
                     <span class="nav-icon">&#128203;</span>
                     <span>周报填写</span>
                 </a>
-                <a href="/meeting">
+                <a href="/dc-weekly/meeting">
                     <span class="nav-icon">&#129302;</span>
                     <span>会议纪要</span>
                 </a>
-                <a href="/meeting-room">
+                <a href="/dc-weekly/meeting-room">
                     <span class="nav-icon">&#127970;</span>
                     <span>会议室</span>
                 </a>
-                <a href="/profile">
+                <a href="/dc-weekly/profile">
                     <span class="nav-icon">&#128100;</span>
                     <span>个人中心</span>
                 </a>
@@ -50,7 +50,7 @@
                     <div class="user-name">{{ user.name or user.ou_id }}</div>
                     <div class="user-role">{{ '管理员' if user.role == 'admin' else '成员' }}</div>
                 </div>
-                <button type="button" class="logout-btn" onclick="fetch('/api/auth/logout',{method:'POST'}).then(()=>location.href='/login')">退出</button>
+                <button type="button" class="logout-btn" onclick="fetch('/dc-weekly/api/auth/logout',{method:'POST'}).then(()=>location.href='/dc-weekly/login')">退出</button>
             </div>
             {% endif %}
         </aside>
@@ -232,7 +232,7 @@
 
         async function loadStats() {
             try {
-                const res = await fetch('/api/todos/stats');
+                const res = await fetch('/dc-weekly/api/todos/stats');
                 const stats = await res.json();
                 document.getElementById('stat-total').textContent = stats.total;
                 document.getElementById('stat-delayed').textContent = stats.delayed;
@@ -246,7 +246,7 @@
 
         async function loadHeatmap() {
             try {
-                const res = await fetch('/api/todos/heatmap');
+                const res = await fetch('/dc-weekly/api/todos/heatmap');
                 const data = await res.json();
                 renderHeatmap(data);
             } catch (e) {
@@ -297,7 +297,7 @@
         }
 
         async function loadUsers() {
-            const res = await fetch('/api/users');
+            const res = await fetch('/dc-weekly/api/users');
             users = await res.json();
             const filterSelect = document.getElementById('filter-executor');
             const createSelect = document.getElementById('create-executor');
@@ -392,14 +392,14 @@
         }
 
         async function toggleTodo(id) {
-            await fetch('/api/todos/' + id + '/toggle', { method: 'POST' });
+            await fetch('/dc-weekly/api/todos/' + id + '/toggle', { method: 'POST' });
             loadStats();
             loadTodos();
         }
 
         async function deleteTodo(id) {
             if (!confirm('确定删除此待办？')) return;
-            await fetch('/api/todos/' + id, { method: 'DELETE' });
+            await fetch('/dc-weekly/api/todos/' + id, { method: 'DELETE' });
             loadStats();
             loadTodos();
         }
@@ -416,7 +416,7 @@
             const executorId = document.getElementById('create-executor').value || null;
             const planDate = document.getElementById('create-plan-date').value || null;
             if (!taskName) { alert('请输入任务名称'); return; }
-            await fetch('/api/todos', {
+            await fetch('/dc-weekly/api/todos', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ task_name: taskName, executor_id: executorId, plan_date: planDate, create_date: new Date().toISOString().split('T')[0] })
@@ -429,7 +429,7 @@
         async function openDetailModal(todoId) {
             currentTodoId = todoId;
             document.getElementById('detail-modal').style.display = 'flex';
-            const res = await fetch('/api/todos/' + todoId);
+            const res = await fetch('/dc-weekly/api/todos/' + todoId);
             currentTodoData = await res.json();
             renderDetail(currentTodoData);
             loadTimeline(todoId);
@@ -463,7 +463,7 @@
 
         async function loadTimeline(todoId) {
             try {
-                const res = await fetch('/api/todos/' + todoId + '/timeline');
+                const res = await fetch('/dc-weekly/api/todos/' + todoId + '/timeline');
                 const data = await res.json();
                 renderGantt(data);
             } catch (e) {
@@ -500,7 +500,7 @@
 
         async function loadHistory(todoId) {
             try {
-                const res = await fetch('/api/todos/' + todoId + '/progress');
+                const res = await fetch('/dc-weekly/api/todos/' + todoId + '/progress');
                 const data = await res.json();
                 renderHistory(data.progress_list);
             } catch (e) {
@@ -526,13 +526,13 @@
             const text = document.getElementById('new-progress-text').value.trim();
             if (!text) { alert('请输入进展内容'); return; }
             if (!currentTodoId) return;
-            await fetch('/api/todos/' + currentTodoId + '/progress', {
+            await fetch('/dc-weekly/api/todos/' + currentTodoId + '/progress', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ todo_id: currentTodoId, progress_text: text, progress_type: 'human' })
             });
             document.getElementById('new-progress-text').value = '';
-            const res = await fetch('/api/todos/' + currentTodoId);
+            const res = await fetch('/dc-weekly/api/todos/' + currentTodoId);
             currentTodoData = await res.json();
             renderDetail(currentTodoData);
             loadTimeline(currentTodoId);
@@ -543,8 +543,8 @@
 
         async function toggleTodoComplete() {
             if (!currentTodoId) return;
-            await fetch('/api/todos/' + currentTodoId + '/toggle', { method: 'POST' });
-            const res = await fetch('/api/todos/' + currentTodoId);
+            await fetch('/dc-weekly/api/todos/' + currentTodoId + '/toggle', { method: 'POST' });
+            const res = await fetch('/dc-weekly/api/todos/' + currentTodoId);
             currentTodoData = await res.json();
             renderDetail(currentTodoData);
             loadStats();
@@ -559,13 +559,13 @@
             const newDate = document.getElementById('edit-plan-date-input').value;
             if (!newDate) { alert('请选择计划完成时间'); return; }
             if (!currentTodoId) return;
-            await fetch('/api/todos/' + currentTodoId + '/plan-date', {
+            await fetch('/dc-weekly/api/todos/' + currentTodoId + '/plan-date', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ plan_date: newDate })
             });
             togglePlanDateEdit();
-            const res = await fetch('/api/todos/' + currentTodoId);
+            const res = await fetch('/dc-weekly/api/todos/' + currentTodoId);
             currentTodoData = await res.json();
             renderDetail(currentTodoData);
             loadTimeline(currentTodoId);
